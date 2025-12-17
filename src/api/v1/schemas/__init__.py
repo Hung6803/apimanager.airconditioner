@@ -22,6 +22,18 @@ from .customer_schemas import (
     CustomerProfileSchema,
     CustomerProfileUpdateSchema,
 )
+from .staff_schemas import (
+    JobListSchema,
+    JobDetailSchema,
+    JobTransferSchema,
+    JobCompleteSchema,
+    LeaveRequestCreateSchema,
+    LeaveRequestSchema,
+    SwapRequestCreateSchema,
+    SwapRequestSchema,
+    StaffProfileSchema,
+    SalaryReportSchema,
+)
 
 __all__ = [
     # Auth
@@ -45,4 +57,15 @@ __all__ = [
     "WarrantyResponseSchema",
     "CustomerProfileSchema",
     "CustomerProfileUpdateSchema",
+    # Staff
+    "JobListSchema",
+    "JobDetailSchema",
+    "JobTransferSchema",
+    "JobCompleteSchema",
+    "LeaveRequestCreateSchema",
+    "LeaveRequestSchema",
+    "SwapRequestCreateSchema",
+    "SwapRequestSchema",
+    "StaffProfileSchema",
+    "SalaryReportSchema",
 ]

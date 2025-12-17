@@ -43,3 +43,49 @@ class User(AbstractUser, TimeStampedModel):
     @property
     def is_admin_user(self):
         return self.role == UserRole.ADMIN
+
+
+class CustomerProfile(TimeStampedModel):
+    """Extended profile for customer users."""
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="customer_profile",
+    )
+    default_address = models.TextField(blank=True)
+    district = models.CharField(max_length=100, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "customer_profiles"
+        verbose_name = "Customer Profile"
+        verbose_name_plural = "Customer Profiles"
+
+    def __str__(self):
+        return f"Customer: {self.user.username}"
+
+
+class StaffProfile(TimeStampedModel):
+    """Extended profile for staff users with skills and availability."""
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="staff_profile",
+    )
+    employee_code = models.CharField(max_length=20, unique=True)
+    skills = models.JSONField(default=list)  # ["installation", "repair", "maintenance"]
+    certifications = models.JSONField(default=list)
+    is_available = models.BooleanField(default=True)
+    max_daily_jobs = models.PositiveIntegerField(default=4)
+    hourly_rate = models.DecimalField(max_digits=10, decimal_places=0, default=0)  # VND
+
+    class Meta:
+        db_table = "staff_profiles"
+        verbose_name = "Staff Profile"
+        verbose_name_plural = "Staff Profiles"
+
+    def __str__(self):
+        return f"Staff: {self.employee_code} - {self.user.username}"

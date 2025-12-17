@@ -44,12 +44,69 @@ apimanager.airconditioner/
 - `SoftDeleteModel` - Extends TimeStamped with soft delete support
 - `SoftDeleteManager` - QuerySet filtering deleted records
 
-### User Model (src/apps/users/models.py)
+### User Models (src/apps/users/models.py)
 
+**User Model**
 - Custom User extending AbstractUser + TimeStampedModel
 - Roles: CUSTOMER, STAFF, ADMIN
 - Phone field for OTP authentication
 - Phone verification status tracking
+- Properties: is_customer, is_staff_member, is_admin_user
+
+**CustomerProfile**
+- OneToOne relation to User (cascade delete)
+- default_address, district, city
+- Notes field for special instructions
+- Tracks customer location and preferences
+
+**StaffProfile**
+- OneToOne relation to User (cascade delete)
+- employee_code (unique identifier)
+- skills, certifications (JSON arrays: installation, repair, maintenance)
+- is_available status flag
+- max_daily_jobs limit (default: 4)
+- hourly_rate (VND)
+
+### Product Models (src/apps/products/models.py)
+
+**Product**
+- Extends SoftDeleteModel (soft delete support)
+- Categories: AC_UNIT, PART, ACCESSORY
+- name, brand, model_number
+- price (VND, decimal), warranty_months
+- stock_quantity (PositiveInt)
+- Ordered by -created_at
+
+**Service**
+- Extends SoftDeleteModel
+- Types: INSTALLATION, MAINTENANCE, REPAIR
+- base_price (VND)
+- estimated_duration_mins
+- required_skills (JSON array for skill matching)
+- Ordered by service_type, name
+
+**Warranty**
+- Extends SoftDeleteModel
+- FK to User (customer), FK to Product (nullable), FK to Service (nullable)
+- Constraint: must link to product OR service
+- serial_number, purchase_date, expiry_date
+- is_valid property (checks expiry_date >= today)
+- Ordered by -expiry_date
+
+### Equipment Models (src/apps/scheduling/models.py)
+
+**Equipment**
+- Extends SoftDeleteModel
+- code (unique identifier)
+- name, description
+- quantity_available
+- Ordered by name
+
+**ServiceEquipment**
+- Link table: Service → Equipment
+- quantity_required for each service
+- Unique constraint on (service, equipment) pair
+- Enables equipment requirement tracking per service
 
 ### API Router (src/api/v1/router.py)
 
@@ -120,5 +177,11 @@ src/tests/
 ## Current Status
 
 - **Phase 1 Complete**: Project structure, settings, base models
-- **Tests**: 2/2 passing, 88% coverage
-- **Next**: Core domain models (products, services, profiles)
+- **Phase 2 Complete** (12/17/2025): Core domain models
+  - User profiles (Customer, Staff) with roles & skills
+  - Product catalog with categories & pricing
+  - Service definitions with skill requirements
+  - Warranty tracking with expiry validation
+  - Equipment management with service linking
+- **Migrations**: Phase 2 migration files created for all models
+- **Next**: Auth system (OTP, JWT, role-based access)

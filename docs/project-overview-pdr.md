@@ -29,13 +29,20 @@ Backend API for air conditioning service management built with Django Ninja.
 ## Implementation Phases
 
 1. [x] Project Setup - Django structure, settings, base models
-2. [ ] Core Models - Products, services, warranties, profiles
+2. [x] Core Models - Products, services, warranties, profiles (COMPLETE - 12/17/2025)
 3. [ ] Auth System - OTP, JWT, role-based access
 4. [ ] Customer APIs - Requests, history, catalog
 5. [ ] Staff APIs - Jobs, leave, swaps, equipment
 6. [ ] Admin APIs - Scheduling, assignments, reports
 7. [ ] Payment Integration - Sepay webhooks, VietQR
 8. [ ] Testing & Documentation - Full coverage, API docs
+
+### Phase 2 Deliverables
+- **Users**: CustomerProfile, StaffProfile models with skills/availability tracking
+- **Products**: Product catalog (AC units, parts, accessories) with stock management
+- **Services**: Service offerings (installation, maintenance, repair) with required skills
+- **Warranties**: Warranty tracking for products/services with validity checks
+- **Equipment**: Tools/equipment management with service requirements linking
 
 ## Key Features
 
@@ -73,5 +80,5 @@ Base URL: `/api/v1/`
 
 ## Status
 
-**Current Phase**: 1 (Project Setup) - Complete
-**Next Phase**: 2 (Core Models)
+**Current Phase**: 2 (Core Models) - Complete (12/17/2025)
+**Next Phase**: 3 (Auth System)

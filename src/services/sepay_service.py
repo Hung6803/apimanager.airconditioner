@@ -148,6 +148,6 @@ class MockSepayService(SepayService):
 
 def get_sepay_service() -> SepayService:
     """Factory function to get appropriate service instance."""
-    if settings.DEBUG:
+    if settings.DEBUG or getattr(settings, "USE_MOCK_SEPAY_SERVICE", False):
         return MockSepayService()
     return SepayService()

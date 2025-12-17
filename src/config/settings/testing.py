@@ -17,6 +17,7 @@ DATABASES = {
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # Use mock services in tests
+USE_MOCK_OTP_SERVICE = True
 SEPAY_API_KEY = "test-key"
 SEPAY_WEBHOOK_SECRET = "test-secret"
 ZALO_OTP_API_KEY = "test-key"

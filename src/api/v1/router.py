@@ -5,6 +5,7 @@ from ninja import NinjaAPI
 from ninja_jwt.authentication import JWTAuth
 
 from api.v1.routers.auth_router import router as auth_router
+from api.v1.routers.customer_router import router as customer_router
 
 api = NinjaAPI(
     title="AC Management API",
@@ -34,14 +35,13 @@ def health_check(request):
 
 # Register routers
 api.add_router("/auth/", auth_router, tags=["auth"])
+api.add_router("/customer/", customer_router, tags=["customer"])
 
 # Routers for subsequent phases:
-# from api.v1.routers.customer_router import router as customer_router
 # from api.v1.routers.staff_router import router as staff_router
 # from api.v1.routers.admin_router import router as admin_router
 # from api.v1.routers.payment_router import router as payment_router
 
-# api.add_router("/customer/", customer_router, tags=["customer"])
 # api.add_router("/staff/", staff_router, tags=["staff"])
 # api.add_router("/admin/", admin_router, tags=["admin"])
 # api.add_router("/payments/", payment_router, tags=["payments"])

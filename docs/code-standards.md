@@ -187,6 +187,202 @@ src/api/v1/routers/
 └── payment_router.py
 ```
 
+## Frontend Standards (Next.js/React)
+
+### TypeScript Rules
+- Strict mode enabled (`strict: true` in tsconfig.json)
+- Type all props: `interface ComponentProps { ... }`
+- Use `React.FC<Props>` for functional components
+- Use discriminated unions for complex state
+- Avoid `any` type
+
+```typescript
+interface ButtonProps {
+  variant: 'primary' | 'secondary';
+  size: 'sm' | 'md' | 'lg';
+  onClick: () => void;
+}
+
+export function Button({ variant, size, onClick }: ButtonProps) {
+  return <button className={cn(styles[variant], styles[size])}>{children}</button>;
+}
+```
+
+### Component Structure
+```typescript
+// File: src/components/FeatureName/ComponentName.tsx
+'use client'; // if interactive
+
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+export interface ComponentNameProps {
+  // Props
+}
+
+export function ComponentName({ ...props }: ComponentNameProps): ReactNode {
+  return <div>{/* JSX */}</div>;
+}
+```
+
+### State Management
+
+**Auth Context** (global, shared)
+```typescript
+const { user, isAuthenticated, login, logout } = useAuth();
+```
+
+**Zustand Stores** (lightweight global state)
+```typescript
+const useUiStore = create((set) => ({
+  isSidebarOpen: true,
+  toggleSidebar: () => set(state => ({ isSidebarOpen: !state.isSidebarOpen })),
+}));
+```
+
+**React Query** (server state)
+```typescript
+const { data: users, isLoading } = useSuspenseQuery({
+  queryKey: ['users'],
+  queryFn: () => apiClient.get('/users'),
+});
+```
+
+**Local State** (component-scoped)
+```typescript
+const [count, setCount] = useState(0);
+```
+
+### Form Patterns
+
+```typescript
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+
+const schema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+});
+
+type FormData = z.infer<typeof schema>;
+
+export function LoginForm() {
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+    resolver: zodResolver(schema),
+  });
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)}>
+      <input {...register('email')} />
+      {errors.email && <span>{errors.email.message}</span>}
+    </form>
+  );
+}
+```
+
+### API Calls
+
+**Via TanStack Query** (preferred)
+```typescript
+const { data, error, isLoading } = useQuery({
+  queryKey: ['products'],
+  queryFn: async () => {
+    const response = await apiClient.get('/products');
+    return response.data;
+  },
+});
+```
+
+**Via apiClient directly** (simple operations)
+```typescript
+try {
+  const response = await apiClient.post('/auth/login', { email, password });
+  const { access, refresh } = response.data;
+  await login({ access, refresh });
+} catch (error) {
+  console.error(getErrorMessage(error));
+}
+```
+
+### CSS/Styling
+
+- Use Tailwind classes
+- Create component styles via `cn()` utility
+- Use CSS variables for theming
+- Avoid CSS-in-JS except Tailwind
+
+```typescript
+export function Card({ variant = 'default', className }: CardProps) {
+  return <div className={cn(
+    'rounded-lg border p-4',
+    variant === 'elevated' && 'shadow-lg',
+    className
+  )} />;
+}
+```
+
+### File Organization
+
+```
+frontend/src/
+├── app/                    # Next.js App Router
+│   ├── layout.tsx         # Root layout with providers
+│   ├── (auth)/
+│   │   ├── layout.tsx     # Auth layout
+│   │   ├── login/page.tsx
+│   │   └── customer-login/page.tsx
+│   ├── customer/
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
+│   │   ├── requests/
+│   │   └── orders/
+│   ├── staff/
+│   └── admin/
+├── components/
+│   ├── ui/                # Base components (shadcn/ui)
+│   ├── auth/              # Auth-related components
+│   ├── customer/          # Customer portal components
+│   ├── staff/             # Staff dashboard components
+│   └── admin/             # Admin console components
+├── lib/
+│   ├── api/
+│   │   ├── client.ts
+│   │   └── auth.ts
+│   ├── auth/
+│   │   ├── context.tsx
+│   │   └── storage.ts
+│   └── utils.ts
+├── types/
+│   ├── auth.ts
+│   ├── api.ts
+│   └── common.ts
+├── messages/              # i18n translations
+└── __tests__/
+    ├── components/
+    ├── lib/
+    └── integration/
+```
+
+### Testing
+
+```typescript
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { LoginForm } from './LoginForm';
+
+describe('LoginForm', () => {
+  it('renders email input', () => {
+    render(<LoginForm />);
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+  });
+
+  it('submits form with valid data', async () => {
+    // Test implementation
+  });
+});
+```
+
 ## Git Conventions
 
 ### Commit Messages
@@ -204,3 +400,5 @@ docs(scope): update documentation
 - `feature/description`
 - `fix/description`
 - `refactor/description`
+- `frontend/description`
+- `backend/description`

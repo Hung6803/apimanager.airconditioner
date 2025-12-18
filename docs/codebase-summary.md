@@ -174,6 +174,85 @@ src/tests/
 - mypy, django-stubs - Type checking
 - pre-commit - Git hooks
 
+## Frontend Architecture
+
+### Tech Stack
+- **Framework**: Next.js 14+ (App Router)
+- **Styling**: Tailwind CSS 4 with shadcn/ui components
+- **State Management**: Zustand for global state, React Context for auth
+- **Data Fetching**: TanStack Query (React Query) v5
+- **Forms**: React Hook Form with Zod validation
+- **HTTP Client**: Axios with JWT token refresh interceptor
+- **Testing**: Vitest with React Testing Library
+- **Internationalization**: next-intl for multi-language support
+
+### Directory Structure (frontend/src/)
+```
+frontend/src/
+├── app/                    # Next.js App Router
+│   ├── (auth)/            # Auth layout group
+│   │   ├── login/         # Staff/Admin login
+│   │   └── customer-login/  # Customer OTP login
+│   ├── customer/          # Customer portal routes
+│   ├── staff/             # Staff management routes
+│   ├── admin/             # Admin dashboard routes
+│   └── layout.tsx         # Root layout
+├── components/             # React components (22 components)
+│   ├── ui/                # shadcn/ui base components (18 installed)
+│   └── [feature]/         # Feature-specific components
+├── lib/
+│   ├── api/
+│   │   ├── client.ts      # Axios instance with interceptors
+│   │   └── auth.ts        # Auth API calls
+│   ├── auth/
+│   │   ├── context.tsx    # Auth context provider
+│   │   └── storage.ts     # Token & user persistence
+│   └── utils.ts           # Utility functions
+├── types/                 # TypeScript type definitions
+├── messages/              # i18n translation files
+└── __tests__/            # Test files (Vitest)
+```
+
+### Key Features
+
+**Authentication System**
+- JWT tokens (access + refresh) stored in localStorage
+- Automatic token refresh on 401 responses
+- Auth context provider with useAuth hook
+- Role-based redirects (customer/staff/admin)
+- OTP verification for customers
+- Password-based login for staff/admin
+
+**API Client**
+- Axios instance at `src/lib/api/client.ts`
+- Request interceptor adds Bearer token
+- Response interceptor handles token refresh
+- 30s timeout, base URL configurable via env var
+- Error handling with fallback messages
+
+**Component Library**
+- 18 shadcn/ui components installed
+- Base components in `components/ui/`
+- Feature components in feature directories
+- Accessibility-first design approach
+
+**Form Handling**
+- React Hook Form for form state
+- Zod schemas for validation
+- @hookform/resolvers for schema integration
+
+**Data Management**
+- TanStack Query for server state
+- Zustand for lightweight global state
+- Next-intl for translations
+
+### Testing Setup
+- Vitest as test runner
+- @vitest/ui for test UI
+- @vitest/coverage-v8 for coverage reports
+- React Testing Library for component tests
+- jsdom environment for DOM simulation
+
 ## Current Status
 
 - **Phase 1 Complete**: Project structure, settings, base models
@@ -183,5 +262,12 @@ src/tests/
   - Service definitions with skill requirements
   - Warranty tracking with expiry validation
   - Equipment management with service linking
+- **Frontend Phase 1 Complete** (12/18/2025): Frontend setup
+  - Next.js 14+ with App Router structure
+  - Auth system (JWT + OTP, context provider)
+  - API client with token refresh
+  - shadcn/ui component library (18 components)
+  - Routing structure for customer/staff/admin
+  - Testing infrastructure (Vitest, 22 tests)
 - **Migrations**: Phase 2 migration files created for all models
-- **Next**: Auth system (OTP, JWT, role-based access)
+- **Next**: Backend auth API implementation, API endpoint development

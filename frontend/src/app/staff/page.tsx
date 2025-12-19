@@ -1,56 +1,92 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth/context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Briefcase, Clock, CheckCircle, AlertCircle } from 'lucide-react';
+import { staffApi, staffQueryKeys } from '@/lib/api/staff';
+import { StatsCard } from '@/components/staff/stats-card';
+import { JobCard } from '@/components/staff/job-card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatCurrency } from '@/lib/utils';
+import { format } from 'date-fns';
+import { vi } from 'date-fns/locale';
 
 export default function StaffDashboard() {
   const { user } = useAuth();
+  const today = format(new Date(), 'yyyy-MM-dd');
 
-  // Placeholder stats - will be replaced with real data
-  const stats = [
-    { title: 'Công việc hôm nay', value: '3', icon: Briefcase, color: 'text-blue-500' },
-    { title: 'Đang chờ', value: '2', icon: Clock, color: 'text-yellow-500' },
-    { title: 'Hoàn thành', value: '15', icon: CheckCircle, color: 'text-green-500' },
-    { title: 'Cần xử lý', value: '1', icon: AlertCircle, color: 'text-red-500' },
-  ];
+  const { data: jobs, isLoading: jobsLoading } = useQuery({
+    queryKey: staffQueryKeys.jobs({ date: today }),
+    queryFn: () => staffApi.getJobs({ date: today }),
+  });
+
+  const { data: stats, isLoading: statsLoading } = useQuery({
+    queryKey: staffQueryKeys.stats(),
+    queryFn: staffApi.getStats,
+  });
+
+  const pendingJobs = jobs?.filter((j) => j.status === 'assigned') || [];
+  const activeJob = jobs?.find((j) => j.status === 'in_progress');
 
   return (
     <div className="space-y-6">
       {/* Welcome */}
       <div>
-        <h1 className="text-2xl font-bold">Xin chào, {user?.username || 'Nhân viên'}!</h1>
-        <p className="text-muted-foreground">Tổng quan công việc của bạn</p>
+        <h1 className="text-2xl font-bold">Xin chào!</h1>
+        <p className="text-muted-foreground">
+          {format(new Date(), 'EEEE, dd/MM/yyyy', { locale: vi })}
+        </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.title}>
-            <CardContent className="flex items-center gap-4 p-6">
-              <stat.icon className={`h-8 w-8 ${stat.color}`} />
-              <div>
-                <p className="text-2xl font-bold">{stat.value}</p>
-                <p className="text-sm text-muted-foreground">{stat.title}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {/* Stats row */}
+      {statsLoading ? (
+        <div className="grid grid-cols-3 gap-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-3">
+          <StatsCard label="Hôm nay" value={jobs?.length || 0} />
+          <StatsCard label="Tháng này" value={stats?.monthly_jobs || 0} />
+          <StatsCard
+            label="Thu nhập"
+            value={formatCurrency(stats?.monthly_income || 0)}
+            valueClassName="text-lg"
+          />
+        </div>
+      )}
 
-      {/* Today's Jobs */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Công việc hôm nay</CardTitle>
-          <CardDescription>Danh sách công việc cần thực hiện</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground text-center py-8">
-            Chức năng sẽ được triển khai trong Phase 3
+      {/* Active job highlight */}
+      {activeJob && (
+        <section>
+          <h2 className="text-lg font-semibold mb-3">Đang thực hiện</h2>
+          <JobCard job={activeJob} variant="active" />
+        </section>
+      )}
+
+      {/* Pending jobs */}
+      <section>
+        <h2 className="text-lg font-semibold mb-3">
+          Chờ nhận việc ({pendingJobs.length})
+        </h2>
+        {jobsLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-32" />
+            ))}
+          </div>
+        ) : pendingJobs.length > 0 ? (
+          <div className="space-y-3">
+            {pendingJobs.map((job) => (
+              <JobCard key={job.id} job={job} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-center py-8 border rounded-lg">
+            Không có công việc nào đang chờ
           </p>
-        </CardContent>
-      </Card>
+        )}
+      </section>
     </div>
   );
 }

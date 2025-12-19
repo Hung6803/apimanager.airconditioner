@@ -1,4 +1,10 @@
 import '@testing-library/jest-dom';
+import { server } from './src/test/mocks/server';
+
+// Setup MSW server
+beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
 
 // Mock Next.js router
 vi.mock('next/router', () => ({

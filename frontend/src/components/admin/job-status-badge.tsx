@@ -15,6 +15,8 @@ export function AdminJobStatusBadge({ status, className }: JobStatusBadgeProps) 
     <Badge
       variant="secondary"
       className={cn(ADMIN_JOB_STATUS_COLORS[status], className)}
+      role="status"
+      aria-label={`Trạng thái: ${ADMIN_JOB_STATUS_LABELS[status]}`}
     >
       {ADMIN_JOB_STATUS_LABELS[status]}
     </Badge>

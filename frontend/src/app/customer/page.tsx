@@ -1,13 +1,22 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useAuth } from '@/lib/auth/context';
+import { customerApi, customerKeys } from '@/lib/api/customer';
+import { OrderCard } from '@/components/customer/order-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, ClipboardList, Shield, User } from 'lucide-react';
-import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ShoppingCart, ClipboardList, Shield, User, ArrowRight } from 'lucide-react';
 
 export default function CustomerDashboard() {
   const { user } = useAuth();
+
+  const { data: orders, isLoading } = useQuery({
+    queryKey: customerKeys.recentOrders(),
+    queryFn: () => customerApi.getOrders({ limit: 3 }),
+  });
 
   const quickActions = [
     {
@@ -72,6 +81,52 @@ export default function CustomerDashboard() {
           </Link>
         ))}
       </div>
+
+      {/* Recent Orders */}
+      <section>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold">Đơn hàng gần đây</h2>
+          <Link href="/customer/orders">
+            <Button variant="ghost" size="sm">
+              Xem tất cả
+              <ArrowRight className="h-4 w-4 ml-1" />
+            </Button>
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="p-4 border rounded-lg space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-5 w-20" />
+                </div>
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+              </div>
+            ))}
+          </div>
+        ) : orders && orders.length > 0 ? (
+          <div className="space-y-3">
+            {orders.map((order) => (
+              <OrderCard key={order.id} order={order} />
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-8 text-center">
+              <ClipboardList className="h-12 w-12 text-muted-foreground mb-4" />
+              <p className="text-muted-foreground mb-4">
+                Bạn chưa có đơn hàng nào
+              </p>
+              <Link href="/customer/services">
+                <Button>Đặt dịch vụ ngay</Button>
+              </Link>
+            </CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   );
 }

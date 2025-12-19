@@ -1,19 +1,48 @@
 'use client';
 
 import { useAuth } from '@/lib/auth/context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Briefcase, DollarSign, ClipboardList } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi, adminQueryKeys } from '@/lib/api/admin';
+import { StatsGrid } from '@/components/admin/stats-grid';
+import { AlertsList } from '@/components/admin/alerts-list';
+import { QuickActions } from '@/components/admin/quick-actions';
+import { RecentJobs } from '@/components/admin/recent-jobs';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminDashboard() {
   const { user } = useAuth();
 
-  // Placeholder stats - will be replaced with real API data
-  const stats = [
-    { title: 'Nhân viên', value: '12', icon: Users, color: 'text-blue-500', bg: 'bg-blue-50' },
-    { title: 'Công việc hôm nay', value: '8', icon: Briefcase, color: 'text-green-500', bg: 'bg-green-50' },
-    { title: 'Đơn hàng mới', value: '15', icon: ClipboardList, color: 'text-orange-500', bg: 'bg-orange-50' },
-    { title: 'Doanh thu tháng', value: '45M', icon: DollarSign, color: 'text-purple-500', bg: 'bg-purple-50' },
-  ];
+  const { data: stats, isLoading: statsLoading } = useQuery({
+    queryKey: adminQueryKeys.stats(),
+    queryFn: adminApi.getDashboardStats,
+  });
+
+  const { data: jobsData, isLoading: jobsLoading } = useQuery({
+    queryKey: adminQueryKeys.jobs({ limit: 5 }),
+    queryFn: () => adminApi.getJobs({ limit: 5 }),
+  });
+
+  const { data: leavesData } = useQuery({
+    queryKey: adminQueryKeys.leaveRequests({ status: 'pending' }),
+    queryFn: () => adminApi.getLeaveRequests({ status: 'pending' }),
+  });
+
+  // Build alerts from data
+  const alerts: Array<{ type: 'warning' | 'info'; message: string }> = [];
+
+  if (stats?.unassigned_jobs && stats.unassigned_jobs > 0) {
+    alerts.push({
+      type: 'warning',
+      message: `${stats.unassigned_jobs} công việc chưa được phân công`,
+    });
+  }
+
+  if (stats?.pending_leaves && stats.pending_leaves > 0) {
+    alerts.push({
+      type: 'info',
+      message: `${stats.pending_leaves} đơn nghỉ phép đang chờ duyệt`,
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -23,49 +52,32 @@ export default function AdminDashboard() {
         <p className="text-muted-foreground">Tổng quan hệ thống quản lý dịch vụ điều hòa</p>
       </div>
 
+      {/* Alerts */}
+      {alerts.length > 0 && <AlertsList alerts={alerts} />}
+
       {/* Stats Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.title}>
-            <CardContent className="flex items-center gap-4 p-6">
-              <div className={`rounded-lg p-3 ${stat.bg}`}>
-                <stat.icon className={`h-6 w-6 ${stat.color}`} />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stat.value}</p>
-                <p className="text-sm text-muted-foreground">{stat.title}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {statsLoading ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-24" />
+          ))}
+        </div>
+      ) : stats ? (
+        <StatsGrid stats={stats} />
+      ) : null}
 
       {/* Quick Actions */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Công việc chưa phân công</CardTitle>
-            <CardDescription>Danh sách công việc cần phân công nhân viên</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground text-center py-8">
-              Chức năng sẽ được triển khai trong Phase 4
-            </p>
-          </CardContent>
-        </Card>
+      <QuickActions
+        unassignedCount={stats?.unassigned_jobs || 0}
+        pendingLeavesCount={leavesData?.total || 0}
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Yêu cầu nghỉ phép</CardTitle>
-            <CardDescription>Đơn nghỉ phép đang chờ duyệt</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground text-center py-8">
-              Chức năng sẽ được triển khai trong Phase 4
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Recent Jobs */}
+      {jobsLoading ? (
+        <Skeleton className="h-64" />
+      ) : (
+        <RecentJobs jobs={jobsData?.items || []} />
+      )}
     </div>
   );
 }

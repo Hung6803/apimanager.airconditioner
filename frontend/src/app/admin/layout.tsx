@@ -3,15 +3,15 @@
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { Header } from '@/components/shared/header';
 import { Sidebar, NavItem } from '@/components/shared/sidebar';
-import { LayoutDashboard, Users, Calendar, ClipboardList, DollarSign, Settings } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, ClipboardList, DollarSign, Briefcase } from 'lucide-react';
 
 const adminNavItems: NavItem[] = [
   { title: 'Tổng quan', href: '/admin', icon: LayoutDashboard },
   { title: 'Nhân viên', href: '/admin/staff', icon: Users },
   { title: 'Lịch trình', href: '/admin/scheduling', icon: Calendar },
-  { title: 'Đơn hàng', href: '/admin/orders', icon: ClipboardList },
+  { title: 'Công việc', href: '/admin/jobs', icon: Briefcase },
+  { title: 'Nghỉ phép', href: '/admin/leave', icon: ClipboardList },
   { title: 'Tài chính', href: '/admin/finance', icon: DollarSign },
-  { title: 'Cài đặt', href: '/admin/settings', icon: Settings },
 ];
 
 export default function AdminLayout({

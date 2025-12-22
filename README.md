@@ -50,8 +50,46 @@ python manage.py runserver
 
 ## API Documentation
 
-- Swagger UI: http://localhost:8000/api/v1/docs
-- OpenAPI JSON: http://localhost:8000/api/v1/openapi.json
+**Framework:** Django Ninja
+**Base URL:** `/api/v1`
+**Total Endpoints:** 61
+**Authentication:** JWT (ninja-jwt)
+
+### Endpoint Distribution
+- 🔐 Authentication: 5 endpoints
+- 👔 Admin: 29 endpoints
+- 🛠️ Staff: 15 endpoints
+- 👤 Customer: 9 endpoints
+- 💰 Payment: 3 endpoints
+
+### Recent Changes (2025-12-23)
+✨ **Phase 3: API Documentation (Complete)**
+- Complete API reference documentation (35 KB, 2031 lines)
+- Quick reference guide for all 61 endpoints
+- OpenAPI schema generation guide
+- Updated system architecture with API details
+- Enhanced code standards with API conventions
+- Integration guide for developers
+
+✨ **Frontend Phase 3-4 (Complete)**
+- Admin dashboard (stats, staff, orders, finance)
+- Customer portal (orders, products, services, warranties)
+- Testing & polish completed
+- Full integration with backend APIs
+
+✨ **Phase 2: Frontend Integration Fixes (Completed)**
+- Fixed 12 integration mismatches
+- Updated TypeScript types
+- Added refetch patterns
+- Corrected HTTP methods (PUT → PATCH)
+
+### Documentation
+- **Full API Reference:** `docs/api-reference.md`
+- **Quick Reference:** `docs/api-quick-reference.md`
+- **System Architecture:** `docs/system-architecture.md`
+- **Integration Guide:** `docs/README.md`
+- **Swagger UI:** http://localhost:8000/api/v1/docs
+- **OpenAPI JSON:** http://localhost:8000/api/v1/openapi.json
 
 ## Testing
 

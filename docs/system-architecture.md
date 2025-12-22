@@ -169,41 +169,111 @@ UI re-render
 ### API Structure
 
 Base URL: `/api/v1/`
+**Total Endpoints:** 61 across 5 routers
+**Last Updated:** 2025-12-22 (Phase 3: API Integration Fixes)
 
 **Health Check**
 - `GET /health` - System status
 
-**Auth Endpoints**
+**Auth Endpoints (5)**
 - `POST /auth/otp/send` - Send OTP to phone
 - `POST /auth/otp/verify` - Verify OTP code
 - `POST /auth/login` - Staff/Admin login
 - `POST /auth/refresh` - Refresh access token
 - `GET /auth/me` - Current user info
 
-**Customer Endpoints** (`/customer/`)
-- Service requests management
-- Product catalog browsing
-- Order history
-- Payment methods
-- Warranty information
+**Admin Endpoints (29)**
 
-**Staff Endpoints** (`/staff/`)
-- Job acceptance/completion
-- Leave requests
-- Shift swaps
-- Equipment checklist
-- Performance metrics
+*Dashboard (1):*
+- `GET /admin/dashboard/stats` ✨ NEW - Dashboard statistics
 
-**Admin Endpoints** (`/admin/`)
-- Job scheduling
-- Staff assignments
-- Financial reports
-- System configuration
+*Scheduling (8):*
+- `GET /admin/scheduling/suggestions` - Staff suggestions
+- `GET /admin/jobs` - List jobs
+- `POST /admin/jobs` - Create job
+- `POST /admin/jobs/{id}/assign` - Assign job to staff
+- `GET /admin/jobs/{id}/suggestions` - Get staff suggestions for job
+- `PATCH /admin/jobs/{id}` - Update job
+- `GET /admin/orders/manage` - Manage orders
+- `POST /admin/scheduling/auto-assign` - Auto-assign jobs
 
-**Payment Endpoints** (`/payments/`)
-- Sepay webhook handlers
-- Transaction records
-- Refund processing
+*Staff Management (5):*
+- `GET /admin/staff` - List staff
+- `GET /admin/staff/{id}` ✨ NEW - Get staff detail
+- `POST /admin/staff` - Create staff
+- `PUT /admin/staff/{id}` ✨ NEW - Update staff
+- `DELETE /admin/staff/{id}` ✨ NEW - Delete staff
+
+*Leave Management (2):*
+- `GET /admin/leave-requests` - List leave requests
+- `POST /admin/leave-requests/{id}/review` - Review leave request
+
+*Financial (2):*
+- `GET /admin/finance/summary` - Financial summary
+- `GET /admin/finance/orders` - Finance orders
+
+*Services (5):*
+- `GET /admin/services` - List services
+- `POST /admin/services` - Create service
+- `GET /admin/services/{id}` - Get service detail
+- `PATCH /admin/services/{id}` - Update service
+- `DELETE /admin/services/{id}` - Delete service
+
+*Skills (5):*
+- `GET /admin/skills` - List skills
+- `POST /admin/skills` - Create skill
+- `GET /admin/skills/{id}` - Get skill detail
+- `PATCH /admin/skills/{id}` - Update skill
+- `DELETE /admin/skills/{id}` - Delete skill
+
+**Staff Endpoints (15)**
+
+*Profile & Stats (2):*
+- `GET /staff/profile` - Get profile
+- `GET /staff/stats` ✨ NEW - Get statistics
+
+*Jobs (6):*
+- `GET /staff/jobs` - List jobs
+- `GET /staff/jobs/{id}` - Get job detail
+- `POST /staff/jobs/{id}/accept` - Accept job
+- `POST /staff/jobs/{id}/start` - Start job
+- `POST /staff/jobs/{id}/complete` - Complete job
+- `POST /staff/jobs/{id}/transfer` - Transfer job
+
+*Leave Requests (3):*
+- `GET /staff/leave-requests` - List leave requests
+- `POST /staff/leave-requests` - Create leave request
+- `DELETE /staff/leave-requests/{id}` - Delete leave request
+
+*Swap Requests (3):*
+- `GET /staff/swap-requests/received` - Received swap requests
+- `GET /staff/swap-requests/sent` - Sent swap requests
+- `POST /staff/swap-requests/{id}/accept` - Accept swap request
+- `POST /staff/swap-requests/{id}/reject` - Reject swap request
+
+*Salary (1):*
+- `GET /staff/salary/{year}/{month}` - Get salary report
+
+**Customer Endpoints (9)**
+- `GET /customer/profile` - Get profile
+- `PATCH /customer/profile` - Update profile
+- `GET /customer/products` - List products (public)
+- `GET /customer/services` - List services (public)
+- `POST /customer/orders` - Create order
+- `GET /customer/orders` - List orders
+- `GET /customer/orders/{id}` - Get order detail
+- `POST /customer/orders/{id}/cancel` - Cancel order
+- `GET /customer/warranties` - List warranties
+
+**Payment Endpoints (3)**
+- `POST /payments/create` - Create payment
+- `GET /payments/{id}/status` - Get payment status
+- `POST /payments/webhook/sepay` - Sepay webhook (public)
+
+**Documentation**
+- Full API reference: `docs/api-reference.md`
+- Quick reference: `docs/api-quick-reference.md`
+- Interactive docs: `/api/docs` (Swagger UI)
 
 ### Data Models & Relationships
 

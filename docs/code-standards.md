@@ -125,15 +125,256 @@ def sample_user(db):
 
 ## API Design
 
-### Response Format
+### API Development Standards
 
+**Last Updated:** 2025-12-22 (Phase 3: API Integration Fixes)
+
+#### Endpoint Naming
+
+**Conventions:**
+- Use kebab-case for URLs: `/leave-requests` not `/leaveRequests`
+- Use resource plurals: `/orders` not `/order`
+- Use actions as verbs: `/accept`, `/assign`, `/review`
+- Keep paths shallow: max 3 levels depth
+
+**Examples:**
 ```python
-# Success
-{"data": {...}, "message": "Success"}
+# Good
+@router.get("/staff/{staff_id}/jobs")
+@router.post("/jobs/{job_id}/assign")
+@router.get("/leave-requests")
 
-# Error
-{"detail": "Error message", "code": "ERROR_CODE"}
+# Bad
+@router.get("/staffMembers/{id}/jobAssignments")
+@router.post("/job/assignment/create")
+@router.get("/leave_request_list")
 ```
+
+#### HTTP Methods
+
+**Standard usage:**
+- `GET` - Retrieve resources (idempotent, no side effects)
+- `POST` - Create resources or execute actions
+- `PATCH` - Partial updates (preferred over PUT)
+- `PUT` - Full replacement (use sparingly)
+- `DELETE` - Soft delete (set is_active=False)
+
+**Why PATCH over PUT:**
+```python
+# PATCH - Only send changed fields
+@router.patch("/jobs/{job_id}")
+def update_job(job_id: str, payload: JobUpdateSchema):
+    # Updates only provided fields
+    job.notes = payload.notes  # Other fields unchanged
+
+# PUT - Must send all fields
+@router.put("/jobs/{job_id}")  # Avoid unless necessary
+def replace_job(job_id: str, payload: FullJobSchema):
+    # Replaces entire resource
+```
+
+#### Response Format
+
+**Success responses:**
+```python
+# 200 OK - Data retrieval
+return 200, {"id": 1, "name": "John"}
+
+# 201 Created - Resource creation
+return 201, {"id": 123, "message": "Staff created"}
+
+# 200 OK - Action completion
+return 200, {"message": "Job assigned successfully"}
+```
+
+**Error responses:**
+```python
+# 400 Bad Request - Validation failed
+return 400, {"error": "Phone number must be 10 digits"}
+
+# 401 Unauthorized - Auth required
+return 401, {"error": "Not authenticated"}
+
+# 403 Forbidden - Insufficient permissions
+return 403, {"error": "Admin access required"}
+
+# 404 Not Found - Resource not found
+return 404, {"error": "Staff member not found"}
+
+# 422 Unprocessable Entity - Business rule violation
+return 422, {"error": "Cannot delete staff with active jobs"}
+```
+
+#### Schema Design
+
+**Response schemas:**
+```python
+class StaffDetailSchema(Schema):
+    id: str
+    username: str
+    full_name: str
+
+    @staticmethod
+    def resolve_id(obj):
+        return str(obj.id)  # Convert UUID to string
+
+    @staticmethod
+    def resolve_full_name(obj):
+        return f"{obj.first_name} {obj.last_name}"
+```
+
+**Request schemas:**
+```python
+# For PATCH endpoints - all fields optional
+class JobUpdateSchema(Schema):
+    notes: Optional[str] = None
+    scheduled_date: Optional[date] = None
+
+# For POST endpoints - required fields explicit
+class JobCreateSchema(Schema):
+    order_id: str
+    scheduled_date: date
+    notes: Optional[str] = None
+```
+
+**Field validation:**
+```python
+class StaffCreateSchema(Schema):
+    phone: str = Field(pattern=r'^0\d{9}$')
+    max_daily_jobs: int = Field(ge=1, le=10)
+    skills: list[str] = Field(min_items=1)
+```
+
+#### Authentication Patterns
+
+**Permission classes:**
+```python
+from src.api.auth import AnyAuth, AdminAuth, StaffAuth, CustomerAuth
+
+# Public endpoint
+@router.get("/products", auth=None)
+
+# Any authenticated user
+@router.get("/auth/me", auth=AnyAuth())
+
+# Admin only
+@router.post("/admin/staff", auth=AdminAuth())
+
+# Staff only
+@router.get("/staff/jobs", auth=StaffAuth())
+
+# Customer only
+@router.post("/customer/orders", auth=CustomerAuth())
+```
+
+#### Error Handling
+
+**Always return structured errors:**
+```python
+# Check prerequisites
+if not job:
+    return 404, {"error": "Job not found"}
+
+# Validate business rules
+if job.status == "completed":
+    return 400, {"error": "Cannot modify completed job"}
+
+# Check for conflicts
+if active_jobs_count > 0:
+    return 400, {"error": f"Cannot delete staff with {active_jobs_count} active jobs"}
+```
+
+**Use try-except for database operations:**
+```python
+try:
+    staff = Staff.objects.get(id=staff_id, is_active=True)
+except Staff.DoesNotExist:
+    return 404, {"error": "Staff member not found"}
+```
+
+#### Mutation & Refetch Pattern
+
+**Backend returns message only:**
+```python
+@router.post("/jobs/{job_id}/accept")
+def accept_job(request, job_id: str):
+    job = Job.objects.get(id=job_id)
+    job.status = "accepted"
+    job.save()
+    return 200, {"message": "Job accepted"}
+```
+
+**Frontend refetches updated data:**
+```typescript
+// API client pattern
+async acceptJob(id: number): Promise<Job> {
+    await apiClient.post(`/staff/jobs/${id}/accept`);
+    // Backend returns {message}, fetch updated job
+    const { data } = await apiClient.get(`/staff/jobs/${id}`);
+    return data;
+}
+```
+
+**Why this pattern:**
+- Backend consistency - all mutations return messages
+- Frontend gets latest server state
+- Avoids stale data issues
+- No breaking changes to existing endpoints
+
+#### Parameter Conversion Patterns
+
+**Date range to year/month:**
+```typescript
+// Helper function
+function getYearMonth(dateStr: string) {
+    const date = new Date(dateStr);
+    return {
+        year: date.getFullYear(),
+        month: date.getMonth() + 1
+    };
+}
+
+// Usage in API client
+async getFinancialSummary(params: { start_date: string; end_date: string }) {
+    const { year, month } = getYearMonth(params.start_date);
+    const { data } = await apiClient.get('/admin/finance/summary', {
+        params: { year, month }
+    });
+    return data;
+}
+```
+
+#### Testing Requirements
+
+**Every new endpoint needs:**
+
+1. **Unit test for view logic**
+```python
+def test_get_dashboard_stats():
+    response = client.get("/api/v1/admin/dashboard/stats", headers=admin_headers)
+    assert response.status_code == 200
+    assert "jobs_pending" in response.json()
+```
+
+2. **Permission test**
+```python
+def test_admin_only_endpoint():
+    response = client.get("/api/v1/admin/staff", headers=staff_headers)
+    assert response.status_code == 403
+```
+
+3. **Error case tests**
+```python
+def test_staff_not_found():
+    response = client.get("/api/v1/admin/staff/999", headers=admin_headers)
+    assert response.status_code == 404
+    assert "not found" in response.json()["error"].lower()
+```
+
+4. **Frontend integration verification**
+- Test API client calls endpoint correctly
+- Test response mapping to TypeScript types
+- Test error handling in UI
 
 ### Status Codes
 
@@ -143,7 +384,7 @@ def sample_user(db):
 - 401: Unauthorized
 - 403: Forbidden
 - 404: Not Found
-- 422: Unprocessable Entity
+- 422: Unprocessable Entity (business rule)
 - 500: Server Error
 
 ## Security

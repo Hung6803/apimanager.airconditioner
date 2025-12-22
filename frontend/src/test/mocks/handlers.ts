@@ -144,12 +144,13 @@ export const handlers = [
   // Admin endpoints
   http.get(`${API_BASE}/admin/dashboard/stats`, () => {
     return HttpResponse.json({
-      today_orders: 10,
-      unassigned_jobs: 3,
-      pending_leaves: 2,
-      monthly_revenue: 50000000,
-      staff_count: 15,
-      completed_jobs_today: 7,
+      jobs_pending: 3,
+      jobs_today: 7,
+      orders_pending: 5,
+      orders_this_week: 10,
+      staff_available: 12,
+      staff_total: 15,
+      leave_requests_pending: 2,
     });
   }),
 

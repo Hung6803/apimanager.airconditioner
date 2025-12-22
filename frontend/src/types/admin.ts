@@ -1,13 +1,14 @@
 // Admin portal types
 
-// Dashboard stats
+// Dashboard stats - matches backend AdminDashboardStatsSchema
 export interface AdminDashboardStats {
-  today_orders: number;
-  unassigned_jobs: number;
-  pending_leaves: number;
-  monthly_revenue: number;
-  staff_count: number;
-  completed_jobs_today: number;
+  jobs_pending: number;
+  jobs_today: number;
+  orders_pending: number;
+  orders_this_week: number;
+  staff_available: number;
+  staff_total: number;
+  leave_requests_pending: number;
 }
 
 // Alert types
@@ -19,17 +20,13 @@ export interface AdminAlert {
 
 // Staff types
 export interface AdminStaff {
-  id: number;
+  id: string;
   username: string;
-  name: string;
-  phone: string;
-  email?: string;
-  skills: { id: number; name: string }[];
-  status: StaffStatus;
-  base_salary: number;
+  full_name: string;
+  employee_code: string;
+  skills: string[];
+  is_available: boolean;
   jobs_today: number;
-  jobs_completed: number;
-  created_at: string;
 }
 
 export type StaffStatus = 'active' | 'inactive' | 'on_leave';
@@ -49,19 +46,19 @@ export const STAFF_STATUS_COLORS: Record<StaffStatus, string> = {
 export interface CreateStaffInput {
   username: string;
   password: string;
-  name: string;
+  first_name: string;
+  last_name: string;
   phone: string;
-  email?: string;
-  skills: number[];
-  status: 'active' | 'inactive';
-  base_salary: number;
+  employee_code: string;
+  skills: string[];
+  max_daily_jobs?: number;
 }
 
 export interface UpdateStaffInput {
   name?: string;
   phone?: string;
   email?: string;
-  skills?: number[];
+  skills?: string[];
   status?: 'active' | 'inactive';
   base_salary?: number;
 }
@@ -109,13 +106,11 @@ export const ADMIN_JOB_STATUS_COLORS: Record<AdminJobStatus, string> = {
 };
 
 export interface CreateJobInput {
-  customer_phone: string;
-  service_id: string;
-  scheduled_date: string;
-  scheduled_time: 'morning' | 'afternoon' | 'evening';
-  address: string;
-  notes?: string;
-  assign_staff?: string;
+  order_id: string;
+  scheduled_date: string; // YYYY-MM-DD
+  scheduled_time: string; // HH:mm:ss
+  estimated_duration_mins?: number;
+  base_payment?: number;
 }
 
 export interface UpdateJobInput {
@@ -126,14 +121,32 @@ export interface UpdateJobInput {
   status?: AdminJobStatus;
 }
 
+export interface AdminOrder {
+  id: string;
+  order_number: string;
+  status: string;
+  payment_status: string;
+  customer_name: string;
+  customer_phone: string;
+  district: string;
+  address: string;
+  preferred_date?: string;
+  preferred_time_slot?: string | null;
+  service_types: string[];
+  total: number;
+  created_at: string;
+  has_job: boolean;
+}
+
 // Staff suggestions
 export interface StaffSuggestion {
   staff_id: number;
-  name: string;
+  name?: string;
+  staff_name?: string;
   score: number;
   reasons: string[];
   warnings: string[];
-  jobs_today: number;
+  jobs_today?: number;
 }
 
 // Leave request for admin review
@@ -185,20 +198,60 @@ export interface FinanceOrder {
 
 // Services
 export interface AdminService {
-  id: number;
+  id: string;
   name: string;
-  base_price?: number;
-  category?: string;
+  service_type: ServiceType;
+  description: string;
+  base_price: number;
+  estimated_duration_mins: number;
 }
 
-// Skill options
-export const SKILL_OPTIONS = [
-  'Lắp đặt máy lạnh',
-  'Bảo trì định kỳ',
-  'Sửa chữa',
-  'Vệ sinh máy lạnh',
-  'Thay gas',
-];
+export type ServiceType = 'installation' | 'maintenance' | 'repair';
+
+export const SERVICE_TYPE_LABELS: Record<ServiceType, string> = {
+  installation: 'Lắp đặt',
+  maintenance: 'Bảo trì',
+  repair: 'Sửa chữa',
+};
+
+export const SERVICE_TYPE_COLORS: Record<ServiceType, string> = {
+  installation: 'bg-blue-100 text-blue-800',
+  maintenance: 'bg-green-100 text-green-800',
+  repair: 'bg-orange-100 text-orange-800',
+};
+
+export interface CreateServiceInput {
+  name: string;
+  service_type: ServiceType;
+  description?: string;
+  base_price: number;
+  estimated_duration_mins: number;
+}
+
+export interface UpdateServiceInput {
+  name?: string;
+  service_type?: ServiceType;
+  description?: string;
+  base_price?: number;
+  estimated_duration_mins?: number;
+}
+
+// Skills
+export interface AdminSkill {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface CreateSkillInput {
+  name: string;
+  description?: string;
+}
+
+export interface UpdateSkillInput {
+  name?: string;
+  description?: string;
+}
 
 // Time slot labels
 export const TIME_SLOT_LABELS = {

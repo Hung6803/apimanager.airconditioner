@@ -98,11 +98,13 @@ describe('staffApi', () => {
   describe('acceptJob', () => {
     it('should call correct endpoint', async () => {
       const mockJob = { id: 1, status: 'accepted' };
-      vi.mocked(apiClient.post).mockResolvedValue({ data: mockJob });
+      vi.mocked(apiClient.post).mockResolvedValue({ data: { message: 'Job accepted' } });
+      vi.mocked(apiClient.get).mockResolvedValue({ data: mockJob });
 
       const result = await staffApi.acceptJob(1);
 
       expect(apiClient.post).toHaveBeenCalledWith('/staff/jobs/1/accept');
+      expect(apiClient.get).toHaveBeenCalledWith('/staff/jobs/1');
       expect(result).toEqual(mockJob);
     });
   });
@@ -110,11 +112,13 @@ describe('staffApi', () => {
   describe('startJob', () => {
     it('should call correct endpoint', async () => {
       const mockJob = { id: 1, status: 'in_progress' };
-      vi.mocked(apiClient.post).mockResolvedValue({ data: mockJob });
+      vi.mocked(apiClient.post).mockResolvedValue({ data: { message: 'Job started' } });
+      vi.mocked(apiClient.get).mockResolvedValue({ data: mockJob });
 
       const result = await staffApi.startJob(1);
 
       expect(apiClient.post).toHaveBeenCalledWith('/staff/jobs/1/start');
+      expect(apiClient.get).toHaveBeenCalledWith('/staff/jobs/1');
       expect(result).toEqual(mockJob);
     });
   });
@@ -123,11 +127,13 @@ describe('staffApi', () => {
     it('should call correct endpoint with payload', async () => {
       const mockJob = { id: 1, status: 'completed' };
       const payload = { signature: 'Customer Signature', notes: 'Done' };
-      vi.mocked(apiClient.post).mockResolvedValue({ data: mockJob });
+      vi.mocked(apiClient.post).mockResolvedValue({ data: { message: 'Job completed' } });
+      vi.mocked(apiClient.get).mockResolvedValue({ data: mockJob });
 
       const result = await staffApi.completeJob(1, payload);
 
       expect(apiClient.post).toHaveBeenCalledWith('/staff/jobs/1/complete', payload);
+      expect(apiClient.get).toHaveBeenCalledWith('/staff/jobs/1');
       expect(result).toEqual(mockJob);
     });
   });

@@ -36,11 +36,16 @@ export default function FinanceReportsPage() {
     enabled: !!startDate && !!endDate,
   });
 
-  // Get orders for the period
+  // Get orders for the period - convert to year/month for backend
+  const orderParams = startDate ? {
+    year: new Date(startDate).getFullYear(),
+    month: new Date(startDate).getMonth() + 1,
+  } : undefined;
+
   const { data: ordersData, isLoading: ordersLoading } = useQuery({
-    queryKey: adminQueryKeys.financeOrders({ start_date: startDate, end_date: endDate }),
-    queryFn: () => adminApi.getFinanceOrders({ start_date: startDate, end_date: endDate }),
-    enabled: !!startDate && !!endDate,
+    queryKey: adminQueryKeys.financeOrders(orderParams!),
+    queryFn: () => adminApi.getFinanceOrders(orderParams!),
+    enabled: !!orderParams,
   });
 
   const handleQuickSelect = (months: number) => {

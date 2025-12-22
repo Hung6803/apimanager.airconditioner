@@ -305,6 +305,46 @@ try {
 }
 ```
 
+### Mutation & Refetch Pattern
+
+When backend mutation returns only `{message}` (no full object), fetch updated resource:
+
+```typescript
+// Pattern: Mutation + Refetch
+async actionOnResource(id: number): Promise<Resource> {
+  // Execute mutation (returns {message})
+  await apiClient.post(`/resources/${id}/action`);
+
+  // Fetch updated resource for UI consistency
+  const { data } = await apiClient.get(`/resources/${id}`);
+  return data;
+}
+```
+
+**Examples:**
+- Staff job actions: acceptJob, startJob, completeJob
+- Customer order cancel
+- Admin leave/job reviews
+
+### Parameter Conversion Patterns
+
+**Date Range to Year/Month**
+```typescript
+const getYearMonth = (dateStr: string): { year: number; month: number } => {
+  const date = new Date(dateStr);
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,  // 1-based month
+  };
+};
+
+// Usage
+const { year, month } = getYearMonth(startDate);
+await apiClient.get('/finance/summary', { params: { year, month } });
+```
+
+Applied to finance endpoints: getFinancialSummary, getFinanceOrders
+
 ### CSS/Styling
 
 - Use Tailwind classes

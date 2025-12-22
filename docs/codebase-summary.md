@@ -253,10 +253,42 @@ frontend/src/
 - React Testing Library for component tests
 - jsdom environment for DOM simulation
 
+## Frontend Phase 2: Frontend Integration Fixes (Completed 12/22/2025)
+
+### TypeScript Interfaces Aligned
+Added/updated interfaces to match backend schemas:
+- `AdminDashboardStats`: jobs_pending, jobs_today, orders_pending, orders_this_week, staff_available, staff_total, leave_requests_pending
+- `StaffStats`: jobs_today, jobs_this_week, jobs_pending, jobs_in_progress, jobs_completed_month, earnings_month
+- `AdminJob`, `AdminLeaveRequest`, `AdminStaff`, `FinancialSummary`, `FinanceOrder` types
+
+### API Client Fixes
+1. **HTTP Method Corrections**
+   - Admin job updates: Changed PUT → PATCH method
+   - Aligns with RESTful conventions for partial updates
+
+2. **Payload Structure Fixes**
+   - Leave review: `{action, note}` → `{status, review_notes}`
+   - Correctly maps action to status enum (approve→approved, reject→rejected)
+
+3. **Parameter Conversion Patterns**
+   - Finance endpoints: `{start_date, end_date}` → `{year, month}`
+   - Helper function: `getYearMonth()` converts date to numeric year/month
+   - Applied to: getFinancialSummary, getFinanceOrders
+
+4. **Refetch Patterns After Mutations**
+   - Staff job actions (acceptJob, startJob, completeJob): Fetch updated job after action
+   - Customer order cancel: Fetch updated order after cancellation
+   - Ensures UI reflects latest state when backend returns {message} only
+
+5. **Transfer Requests Clarification**
+   - Transfer requests handled via job swap mechanism (not separate endpoint)
+   - Admin workflow: View swap requests, reassign jobs directly
+   - Backend uses SwapRequest model in scheduling app
+
 ## Current Status
 
 - **Phase 1 Complete**: Project structure, settings, base models
-- **Phase 2 Complete** (12/17/2025): Core domain models
+- **Backend Phase 2 Complete** (12/17/2025): Core domain models
   - User profiles (Customer, Staff) with roles & skills
   - Product catalog with categories & pricing
   - Service definitions with skill requirements
@@ -269,5 +301,11 @@ frontend/src/
   - shadcn/ui component library (18 components)
   - Routing structure for customer/staff/admin
   - Testing infrastructure (Vitest, 22 tests)
+- **Frontend Phase 2 Complete** (12/22/2025): Frontend integration fixes
+  - 10 integration fixes applied (6 high, 4 medium priority)
+  - TypeScript types aligned with backend schemas
+  - API client methods match backend contract
+  - Refetch patterns established for optimistic updates
+  - Finance parameter conversion implemented
 - **Migrations**: Phase 2 migration files created for all models
-- **Next**: Backend auth API implementation, API endpoint development
+- **Next**: Backend API endpoint implementation, Phase 3 admin dashboard completion

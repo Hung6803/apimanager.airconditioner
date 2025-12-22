@@ -40,11 +40,11 @@ Backend API for air conditioning service management built with Django Ninja.
 
 **Frontend**
 1. [x] Frontend Phase 1 - Setup & Auth (COMPLETE - 12/18/2025)
-2. [ ] Customer Portal - Service requests, browsing, orders
-3. [ ] Staff Dashboard - Job management, leave requests
-4. [ ] Admin Console - Scheduling, assignments, reports
-5. [ ] Payment Pages - Checkout, history, refunds
-6. [ ] Frontend Testing - Component, integration tests
+2. [x] Frontend Phase 2 - Integration Fixes (COMPLETE - 12/22/2025)
+3. [ ] Frontend Phase 3 - Admin Dashboard
+4. [ ] Frontend Phase 4 - Customer Portal
+5. [ ] Frontend Phase 5 - Staff Dashboard
+6. [ ] Frontend Testing & Polish
 7. [ ] Production Build - Optimization, deployment config
 
 ### Phase 2 Deliverables (Backend)
@@ -63,6 +63,15 @@ Backend API for air conditioning service management built with Django Ninja.
 - **Styling**: Tailwind CSS 4 with responsive design patterns
 - **Testing**: Vitest setup with 22 initial tests, coverage infrastructure
 - **Internationalization**: next-intl configuration for multi-language support
+
+### Frontend Phase 2 Deliverables (Integration Fixes)
+- **TypeScript Types**: AdminDashboardStats, StaffStats aligned with backend schemas
+- **HTTP Method Corrections**: PUT → PATCH for admin job updates
+- **Payload Structure Fixes**: Leave review {action, note} → {status, review_notes}
+- **Parameter Conversion**: Date range → year/month for finance endpoints
+- **Refetch Patterns**: Established post-mutation fetches for optimistic updates
+- **Transfer Requests Clarification**: Documented job swap mechanism vs transfer requests
+- **Fixed Endpoints**: 10 integration mismatches resolved (6 high, 4 medium priority)
 
 ## Key Features
 
@@ -101,5 +110,5 @@ Base URL: `/api/v1/`
 ## Status
 
 **Backend**: Phase 2 (Core Models) - Complete (12/17/2025)
-**Frontend**: Phase 1 (Setup & Auth) - Complete (12/18/2025)
-**Next**: Backend Phase 3 (Auth System), Frontend Phase 2 (Customer Portal)
+**Frontend**: Phase 2 (Integration Fixes) - Complete (12/22/2025)
+**Next**: Backend Phase 3 (Auth System), Frontend Phase 3 (Admin Dashboard)

@@ -56,12 +56,14 @@ export interface TransferJobInput {
   reason: string;
 }
 
-// Staff stats
+// Staff stats - matches backend StaffStatsSchema
 export interface StaffStats {
-  monthly_jobs: number;
-  monthly_income: number;
-  completed_today: number;
-  pending_today: number;
+  jobs_today: number;
+  jobs_this_week: number;
+  jobs_pending: number;
+  jobs_in_progress: number;
+  jobs_completed_month: number;
+  earnings_month: number;
 }
 
 // Leave request types

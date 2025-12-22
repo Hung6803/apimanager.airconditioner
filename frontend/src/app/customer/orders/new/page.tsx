@@ -50,13 +50,19 @@ interface CartItem {
 }
 
 // Form schema
+const phoneRegex = /^0\d{9}$/;
+
 const orderSchema = z.object({
   address: z.string().min(10, 'Địa chỉ phải có ít nhất 10 ký tự'),
+  district: z.string().min(2, 'Vui lòng nhập quận/huyện'),
+  city: z.string().min(2, 'Vui lòng nhập tỉnh/thành phố'),
+  contact_phone: z
+    .string()
+    .regex(phoneRegex, 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0'),
   preferred_date: z.string().min(1, 'Vui lòng chọn ngày'),
-  preferred_time: z.enum(['morning', 'afternoon', 'evening']).refine(
-    (val) => val !== undefined,
-    { message: 'Vui lòng chọn khung giờ' }
-  ),
+  preferred_time: z.enum(['morning', 'afternoon', 'evening'], {
+    message: 'Vui lòng chọn khung giờ',
+  }),
   notes: z.string().optional(),
 });
 
@@ -147,6 +153,9 @@ function NewOrderContent() {
     resolver: zodResolver(orderSchema),
     defaultValues: {
       address: '',
+      district: '',
+      city: '',
+      contact_phone: '',
       preferred_date: '',
       preferred_time: undefined,
       notes: '',
@@ -221,13 +230,19 @@ function NewOrderContent() {
     const formData = form.getValues();
     createOrder.mutate({
       items: cart.map((item) => ({
-        type: item.type,
-        id: item.id,
+        product_id: item.type === 'product' ? String(item.id) : undefined,
+        service_id: item.type === 'service' ? String(item.id) : undefined,
         quantity: item.quantity,
+        notes: '',
       })),
-      address: formData.address,
+      address: {
+        address: formData.address,
+        district: formData.district,
+        city: formData.city,
+        contact_phone: formData.contact_phone,
+      },
       preferred_date: formData.preferred_date,
-      preferred_time: formData.preferred_time as PreferredTime,
+      preferred_time_slot: formData.preferred_time as PreferredTime,
       notes: formData.notes,
     });
   };
@@ -417,6 +432,57 @@ function NewOrderContent() {
 
                   <FormField
                     control={form.control}
+                    name="district"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Quận/Huyện</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Ví dụ: Quận 1" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="city"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Tỉnh/Thành phố</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Ví dụ: TP. Hồ Chí Minh" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="contact_phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Số điện thoại liên hệ</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="0912345678"
+                            inputMode="numeric"
+                            maxLength={10}
+                            {...field}
+                            onChange={(e) => {
+                              const numeric = e.target.value.replace(/\D/g, '').slice(0, 10);
+                              field.onChange(numeric);
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
                     name="preferred_date"
                     render={({ field }) => (
                       <FormItem>
@@ -437,7 +503,7 @@ function NewOrderContent() {
                         <FormLabel>Khung giờ</FormLabel>
                         <Select
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
+                          value={field.value}
                         >
                           <FormControl>
                             <SelectTrigger>
@@ -538,12 +604,26 @@ function NewOrderContent() {
                 {form.getValues('address')}
               </p>
               <p>
+                <span className="text-muted-foreground">Quận/Huyện:</span>{' '}
+                {form.getValues('district')}
+              </p>
+              <p>
+                <span className="text-muted-foreground">Tỉnh/Thành phố:</span>{' '}
+                {form.getValues('city')}
+              </p>
+              <p>
+                <span className="text-muted-foreground">SĐT liên hệ:</span>{' '}
+                {form.getValues('contact_phone')}
+              </p>
+              <p>
                 <span className="text-muted-foreground">Ngày:</span>{' '}
                 {form.getValues('preferred_date')}
               </p>
               <p>
                 <span className="text-muted-foreground">Khung giờ:</span>{' '}
-                {PREFERRED_TIME_LABELS[form.getValues('preferred_time')]}
+                {form.getValues('preferred_time')
+                  ? PREFERRED_TIME_LABELS[form.getValues('preferred_time') as PreferredTime]
+                  : 'Chưa chọn'}
               </p>
               {form.getValues('notes') && (
                 <p>

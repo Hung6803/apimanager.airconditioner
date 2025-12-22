@@ -12,26 +12,22 @@ vi.mock('next/link', () => ({
 
 const mockStaff: AdminStaff[] = [
   {
-    id: 1,
+    id: '1',
     username: 'nv001',
-    name: 'Nguyen Van A',
-    phone: '0901234567',
-    skills: [
-      { id: 1, name: 'Lắp đặt' },
-      { id: 2, name: 'Sửa chữa' },
-      { id: 3, name: 'Bảo trì' },
-    ],
-    status: 'active',
-    base_salary: 10000000,
+    full_name: 'Nguyen Van A',
+    employee_code: 'NV001',
+    skills: ['Lắp đặt', 'Sửa chữa', 'Bảo trì'],
+    is_available: true,
+    jobs_today: 2,
   },
   {
-    id: 2,
+    id: '2',
     username: 'nv002',
-    name: 'Tran Van B',
-    phone: '0912345678',
-    skills: [{ id: 1, name: 'Lắp đặt' }],
-    status: 'inactive',
-    base_salary: 8000000,
+    full_name: 'Tran Van B',
+    employee_code: 'NV002',
+    skills: ['Lắp đặt'],
+    is_available: false,
+    jobs_today: 0,
   },
 ];
 
@@ -48,10 +44,10 @@ describe('StaffTable', () => {
     expect(screen.getByText('@nv002')).toBeInTheDocument();
   });
 
-  it('renders phone numbers', () => {
+  it('renders employee codes', () => {
     render(<StaffTable staff={mockStaff} />);
-    expect(screen.getByText('0901234567')).toBeInTheDocument();
-    expect(screen.getByText('0912345678')).toBeInTheDocument();
+    expect(screen.getByText('NV001')).toBeInTheDocument();
+    expect(screen.getByText('NV002')).toBeInTheDocument();
   });
 
   it('renders skills with +N badge for many skills', () => {
@@ -65,8 +61,8 @@ describe('StaffTable', () => {
 
   it('renders status badges', () => {
     render(<StaffTable staff={mockStaff} />);
-    expect(screen.getByText('Đang làm việc')).toBeInTheDocument();
-    expect(screen.getByText('Tạm nghỉ')).toBeInTheDocument();
+    expect(screen.getByText('Sẵn sàng')).toBeInTheDocument();
+    expect(screen.getByText('Không khả dụng')).toBeInTheDocument();
   });
 
   it('renders empty state when no staff', () => {
@@ -76,10 +72,11 @@ describe('StaffTable', () => {
 
   it('renders table headers', () => {
     render(<StaffTable staff={mockStaff} />);
-    expect(screen.getByText('Tên')).toBeInTheDocument();
-    expect(screen.getByText('Điện thoại')).toBeInTheDocument();
+    expect(screen.getByText('Nhân viên')).toBeInTheDocument();
+    expect(screen.getByText('Mã NV')).toBeInTheDocument();
     expect(screen.getByText('Kỹ năng')).toBeInTheDocument();
     expect(screen.getByText('Trạng thái')).toBeInTheDocument();
+    expect(screen.getByText('Công việc hôm nay')).toBeInTheDocument();
   });
 
   it('renders dropdown menu trigger buttons', () => {

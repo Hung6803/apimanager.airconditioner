@@ -9,7 +9,61 @@ import type {
   Warranty,
   CustomerProfile,
   UpdateProfileInput,
+  PreferredTime,
+  OrderItem,
 } from '@/types/customer';
+
+const toNumber = (value: unknown): number => {
+  if (value === null || value === undefined) return 0;
+  const num = Number(value);
+  return Number.isNaN(num) ? 0 : num;
+};
+
+const mapOrderItem = (item: any): OrderItem => {
+  const type: 'product' | 'service' = item?.product_name ? 'product' : 'service';
+  const quantity = Number(item?.quantity) || 0;
+  const unitPrice = toNumber(item?.unit_price);
+  const total = toNumber(item?.total_price);
+
+  return {
+    id: String(item?.id ?? ''),
+    type,
+    item_name: item?.product_name ?? item?.service_name ?? 'Hạng mục',
+    quantity,
+    unit_price: unitPrice,
+    total: total || unitPrice * quantity,
+  };
+};
+
+const mapOrder = (order: any): Order => {
+  const timeSlot = (order?.preferred_time_slot ||
+    order?.preferred_time ||
+    null) as PreferredTime | null;
+
+  return {
+    id: String(order?.id ?? ''),
+    order_number: order?.order_number,
+    status: order?.status,
+    payment_status: order?.payment_status,
+    items: Array.isArray(order?.items) ? order.items.map(mapOrderItem) : [],
+    subtotal: toNumber(order?.subtotal),
+    discount: toNumber(order?.discount),
+    total: toNumber(order?.total),
+    address: order?.address ?? '',
+    district: order?.district,
+    city: order?.city,
+    contact_phone: order?.contact_phone,
+    preferred_date: order?.preferred_date,
+    preferred_time: timeSlot,
+    preferred_time_slot: timeSlot,
+    notes: order?.notes,
+    created_at: order?.created_at ?? '',
+    updated_at: order?.updated_at,
+    assigned_staff: order?.assigned_staff,
+    scheduled_date: order?.scheduled_date,
+    completed_at: order?.completed_at,
+  };
+};
 
 // API functions
 export const customerApi = {
@@ -43,22 +97,25 @@ export const customerApi = {
   // Orders
   createOrder: async (orderData: CreateOrderInput): Promise<Order> => {
     const { data } = await apiClient.post('/customer/orders', orderData);
-    return data;
+    return mapOrder(data);
   },
 
   getOrders: async (params?: { limit?: number }): Promise<Order[]> => {
     const { data } = await apiClient.get('/customer/orders', { params });
-    return data.items ?? data;
+    const payload = data.items ?? data;
+    return Array.isArray(payload) ? payload.map(mapOrder) : [];
   },
 
   getOrder: async (id: number | string): Promise<Order> => {
     const { data } = await apiClient.get(`/customer/orders/${id}`);
-    return data;
+    return mapOrder(data);
   },
 
   cancelOrder: async (id: number | string): Promise<Order> => {
-    const { data } = await apiClient.post(`/customer/orders/${id}/cancel`);
-    return data;
+    await apiClient.post(`/customer/orders/${id}/cancel`);
+    // Backend returns {message}, fetch updated order
+    const { data } = await apiClient.get(`/customer/orders/${id}`);
+    return mapOrder(data);
   },
 
   // Warranties

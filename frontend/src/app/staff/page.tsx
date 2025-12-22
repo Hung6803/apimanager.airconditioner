@@ -47,10 +47,10 @@ export default function StaffDashboard() {
       ) : (
         <div className="grid grid-cols-3 gap-3">
           <StatsCard label="Hôm nay" value={jobs?.length || 0} />
-          <StatsCard label="Tháng này" value={stats?.monthly_jobs || 0} />
+          <StatsCard label="Tháng này" value={stats?.jobs_completed_month || 0} />
           <StatsCard
             label="Thu nhập"
-            value={formatCurrency(stats?.monthly_income || 0)}
+            value={formatCurrency(stats?.earnings_month || 0)}
             valueClassName="text-lg"
           />
         </div>

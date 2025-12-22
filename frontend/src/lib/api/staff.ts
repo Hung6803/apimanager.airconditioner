@@ -13,6 +13,25 @@ import type {
   TransferJobInput,
 } from '@/types/staff';
 
+// Some staff endpoints currently use Ninja's @paginate decorator on the backend,
+// which wraps the payload in `{ items, count }`. Normalize so callers always
+// receive a flat array and we don't have to duplicate the check in every hook.
+type PaginatedResponse<T> = {
+  items?: T[];
+  total?: number;
+  count?: number;
+};
+
+const unwrapListResponse = <T>(data: T[] | PaginatedResponse<T>): T[] => {
+  if (Array.isArray(data)) {
+    return data;
+  }
+  if (Array.isArray(data.items)) {
+    return data.items;
+  }
+  return [];
+};
+
 // Query keys for React Query cache management
 export const staffQueryKeys = {
   all: ['staff'] as const,
@@ -42,9 +61,14 @@ export const staffApi = {
   },
 
   // Jobs
-  getJobs: async (params?: { date?: string; status?: string }): Promise<StaffJob[]> => {
-    const { data } = await apiClient.get('/staff/jobs', { params });
-    return data;
+  getJobs: async (
+    params?: { date?: string; status?: string }
+  ): Promise<StaffJob[]> => {
+    const { data } = await apiClient.get<StaffJob[] | PaginatedResponse<StaffJob>>(
+      '/staff/jobs',
+      { params }
+    );
+    return unwrapListResponse(data);
   },
 
   getJob: async (id: string | number): Promise<StaffJob> => {
@@ -53,17 +77,23 @@ export const staffApi = {
   },
 
   acceptJob: async (id: string | number): Promise<StaffJob> => {
-    const { data } = await apiClient.post(`/staff/jobs/${id}/accept`);
+    await apiClient.post(`/staff/jobs/${id}/accept`);
+    // Backend returns {message}, fetch updated job
+    const { data } = await apiClient.get(`/staff/jobs/${id}`);
     return data;
   },
 
   startJob: async (id: string | number): Promise<StaffJob> => {
-    const { data } = await apiClient.post(`/staff/jobs/${id}/start`);
+    await apiClient.post(`/staff/jobs/${id}/start`);
+    // Backend returns {message}, fetch updated job
+    const { data } = await apiClient.get(`/staff/jobs/${id}`);
     return data;
   },
 
   completeJob: async (id: string | number, payload: CompleteJobInput): Promise<StaffJob> => {
-    const { data } = await apiClient.post(`/staff/jobs/${id}/complete`, payload);
+    await apiClient.post(`/staff/jobs/${id}/complete`, payload);
+    // Backend returns {message}, fetch updated job
+    const { data } = await apiClient.get(`/staff/jobs/${id}`);
     return data;
   },
 

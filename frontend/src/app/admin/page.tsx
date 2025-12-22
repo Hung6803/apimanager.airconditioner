@@ -30,17 +30,17 @@ export default function AdminDashboard() {
   // Build alerts from data
   const alerts: Array<{ type: 'warning' | 'info'; message: string }> = [];
 
-  if (stats?.unassigned_jobs && stats.unassigned_jobs > 0) {
+  if (stats?.jobs_pending && stats.jobs_pending > 0) {
     alerts.push({
       type: 'warning',
-      message: `${stats.unassigned_jobs} công việc chưa được phân công`,
+      message: `${stats.jobs_pending} công việc chưa được phân công`,
     });
   }
 
-  if (stats?.pending_leaves && stats.pending_leaves > 0) {
+  if (stats?.leave_requests_pending && stats.leave_requests_pending > 0) {
     alerts.push({
       type: 'info',
-      message: `${stats.pending_leaves} đơn nghỉ phép đang chờ duyệt`,
+      message: `${stats.leave_requests_pending} đơn nghỉ phép đang chờ duyệt`,
     });
   }
 
@@ -68,7 +68,7 @@ export default function AdminDashboard() {
 
       {/* Quick Actions */}
       <QuickActions
-        unassignedCount={stats?.unassigned_jobs || 0}
+        unassignedCount={stats?.jobs_pending || 0}
         pendingLeavesCount={leavesData?.total || 0}
       />
 

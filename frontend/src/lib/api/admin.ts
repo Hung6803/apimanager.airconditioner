@@ -5,8 +5,10 @@ import type {
   AdminDashboardStats,
   AdminStaff,
   AdminJob,
+  AdminOrder,
   AdminLeaveRequest,
   AdminService,
+  AdminSkill,
   StaffSuggestion,
   FinancialSummary,
   FinanceOrder,
@@ -14,6 +16,10 @@ import type {
   UpdateStaffInput,
   CreateJobInput,
   UpdateJobInput,
+  CreateServiceInput,
+  UpdateServiceInput,
+  CreateSkillInput,
+  UpdateSkillInput,
 } from '@/types/admin';
 
 // Paginated response type
@@ -21,6 +27,38 @@ interface PaginatedResponse<T> {
   items: T[];
   total: number;
 }
+
+type RawPaginatedResponse<T> =
+  | {
+      items?: T[];
+      total?: number;
+      count?: number;
+    }
+  | T[];
+
+const normalizePaginatedResponse = <T>(
+  data: RawPaginatedResponse<T>
+): PaginatedResponse<T> => {
+  if (Array.isArray(data)) {
+    return {
+      items: data,
+      total: data.length,
+    };
+  }
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  const total =
+    typeof data.total === 'number'
+      ? data.total
+      : typeof data.count === 'number'
+      ? data.count
+      : items.length;
+
+  return {
+    items,
+    total,
+  };
+};
 
 // Query keys for React Query cache management
 export const adminQueryKeys = {
@@ -30,6 +68,8 @@ export const adminQueryKeys = {
     [...adminQueryKeys.all, 'staff', params] as const,
   jobs: (params?: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'jobs', params] as const,
+  orders: (params?: Record<string, unknown>) =>
+    [...adminQueryKeys.all, 'orders', params] as const,
   suggestions: (jobId: number) =>
     [...adminQueryKeys.all, 'suggestions', jobId] as const,
   leaveRequests: (params?: Record<string, unknown>) =>
@@ -41,6 +81,7 @@ export const adminQueryKeys = {
   financeOrders: (params?: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'finance', 'orders', params] as const,
   services: () => [...adminQueryKeys.all, 'services'] as const,
+  skills: () => [...adminQueryKeys.all, 'skills'] as const,
 };
 
 export const adminApi = {
@@ -55,7 +96,7 @@ export const adminApi = {
     search?: string;
     status?: string;
     id?: number;
-  }): Promise<PaginatedResponse<AdminStaff>> => {
+  }): Promise<AdminStaff[]> => {
     const { data } = await apiClient.get('/admin/staff', { params });
     return data;
   },
@@ -66,14 +107,14 @@ export const adminApi = {
   },
 
   updateStaff: async (
-    id: number,
+    id: string,
     payload: UpdateStaffInput
   ): Promise<AdminStaff> => {
     const { data } = await apiClient.put(`/admin/staff/${id}`, payload);
     return data;
   },
 
-  deleteStaff: async (id: number): Promise<void> => {
+  deleteStaff: async (id: string): Promise<void> => {
     await apiClient.delete(`/admin/staff/${id}`);
   },
 
@@ -87,19 +128,31 @@ export const adminApi = {
     limit?: number;
   }): Promise<PaginatedResponse<AdminJob>> => {
     const { data } = await apiClient.get('/admin/jobs', { params });
+    return normalizePaginatedResponse<AdminJob>(data);
+  },
+
+  createJob: async (payload: CreateJobInput): Promise<{ id: string; message: string }> => {
+    const { data } = await apiClient.post('/admin/jobs', payload);
     return data;
   },
 
-  createJob: async (payload: CreateJobInput): Promise<AdminJob> => {
-    const { data } = await apiClient.post('/admin/jobs', payload);
-    return data;
+  getOrders: async (params?: {
+    status?: string;
+    preferred_date?: string;
+    search?: string;
+    has_job?: boolean;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<AdminOrder>> => {
+    const { data } = await apiClient.get('/admin/orders/manage', { params });
+    return normalizePaginatedResponse<AdminOrder>(data);
   },
 
   updateJob: async (
     id: number,
     payload: UpdateJobInput
   ): Promise<AdminJob> => {
-    const { data } = await apiClient.put(`/admin/jobs/${id}`, payload);
+    const { data } = await apiClient.patch(`/admin/jobs/${id}`, payload);
     return data;
   },
 
@@ -109,16 +162,38 @@ export const adminApi = {
     return data;
   },
 
-  assignJob: async (jobId: number, staffId: number): Promise<AdminJob> => {
+  getOrderSuggestions: async (params: {
+    target_date: string;
+    service_types: string;
+    district: string;
+  }): Promise<StaffSuggestion[]> => {
+    const { data } = await apiClient.get('/admin/scheduling/suggestions', {
+      params,
+    });
+    return data;
+  },
+
+  assignJob: async (
+    jobId: number,
+    staffId: number
+  ): Promise<{ message: string }> => {
     const { data } = await apiClient.post(`/admin/jobs/${jobId}/assign`, {
       staff_id: staffId,
     });
     return data;
   },
 
-  autoAssign: async (date: string): Promise<{ assigned_count: number }> => {
+  autoAssign: async (
+    dateFrom: string,
+    dateTo: string
+  ): Promise<{
+    assigned: { job_id: string; staff_id: string; staff_name: string }[];
+    unassigned: { job_id: string; reason: string }[];
+    assigned_count: number;
+  }> => {
     const { data } = await apiClient.post('/admin/scheduling/auto-assign', {
-      date,
+      date_from: dateFrom,
+      date_to: dateTo,
     });
     return data;
   },
@@ -128,7 +203,7 @@ export const adminApi = {
     status?: string;
   }): Promise<PaginatedResponse<AdminLeaveRequest>> => {
     const { data } = await apiClient.get('/admin/leave-requests', { params });
-    return data;
+    return normalizePaginatedResponse<AdminLeaveRequest>(data);
   },
 
   reviewLeave: async (
@@ -136,52 +211,95 @@ export const adminApi = {
     action: 'approve' | 'reject',
     note?: string
   ): Promise<AdminLeaveRequest> => {
-    const { data } = await apiClient.post(`/admin/leave-requests/${id}/review`, {
-      action,
-      note,
+    const { data} = await apiClient.post(`/admin/leave-requests/${id}/review`, {
+      status: action === 'approve' ? 'approved' : 'rejected',
+      review_notes: note || '',
     });
     return data;
   },
 
-  // Transfer requests
-  getTransferRequests: async (params?: {
-    status?: string;
-  }): Promise<PaginatedResponse<AdminJob>> => {
-    const { data } = await apiClient.get('/admin/transfer-requests', { params });
-    return data;
-  },
-
-  reviewTransfer: async (
-    id: number,
-    action: 'approve' | 'reject',
-    newStaffId?: number
-  ): Promise<void> => {
-    await apiClient.post(`/admin/transfer-requests/${id}/review`, {
-      action,
-      new_staff_id: newStaffId,
-    });
-  },
+  // NOTE: Transfer requests are handled via job swap mechanism in backend
+  // Admin should use job assignment workflow instead of separate transfer endpoints
+  // For job swaps, staff members create swap requests that can be viewed/managed differently
 
   // Finance
   getFinancialSummary: async (params: {
     start_date: string;
     end_date: string;
   }): Promise<FinancialSummary> => {
-    const { data } = await apiClient.get('/admin/finance/summary', { params });
+    // Backend expects year/month, use start_date
+    const date = new Date(params.start_date);
+    const { data } = await apiClient.get('/admin/finance/summary', {
+      params: {
+        year: date.getFullYear(),
+        month: date.getMonth() + 1,
+      },
+    });
     return data;
   },
 
   getFinanceOrders: async (params: {
-    start_date: string;
-    end_date: string;
+    year: number;
+    month: number;
+    payment_status?: string;
   }): Promise<PaginatedResponse<FinanceOrder>> => {
     const { data } = await apiClient.get('/admin/finance/orders', { params });
-    return data;
+    return normalizePaginatedResponse<FinanceOrder>(data);
   },
 
   // Services
   getServices: async (): Promise<AdminService[]> => {
     const { data } = await apiClient.get('/admin/services');
     return data;
+  },
+
+  getService: async (id: string): Promise<AdminService> => {
+    const { data } = await apiClient.get(`/admin/services/${id}`);
+    return data;
+  },
+
+  createService: async (payload: CreateServiceInput): Promise<AdminService> => {
+    const { data } = await apiClient.post('/admin/services', payload);
+    return data;
+  },
+
+  updateService: async (
+    id: string,
+    payload: UpdateServiceInput
+  ): Promise<AdminService> => {
+    const { data } = await apiClient.patch(`/admin/services/${id}`, payload);
+    return data;
+  },
+
+  deleteService: async (id: string): Promise<void> => {
+    await apiClient.delete(`/admin/services/${id}`);
+  },
+
+  // Skills
+  getSkills: async (): Promise<AdminSkill[]> => {
+    const { data } = await apiClient.get('/admin/skills');
+    return data;
+  },
+
+  getSkill: async (id: string): Promise<AdminSkill> => {
+    const { data } = await apiClient.get(`/admin/skills/${id}`);
+    return data;
+  },
+
+  createSkill: async (payload: CreateSkillInput): Promise<AdminSkill> => {
+    const { data } = await apiClient.post('/admin/skills', payload);
+    return data;
+  },
+
+  updateSkill: async (
+    id: string,
+    payload: UpdateSkillInput
+  ): Promise<AdminSkill> => {
+    const { data } = await apiClient.patch(`/admin/skills/${id}`, payload);
+    return data;
+  },
+
+  deleteSkill: async (id: string): Promise<void> => {
+    await apiClient.delete(`/admin/skills/${id}`);
   },
 };

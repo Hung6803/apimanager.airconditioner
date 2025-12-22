@@ -39,12 +39,13 @@ describe('Admin API', () => {
   describe('getDashboardStats', () => {
     it('should fetch dashboard stats', async () => {
       const mockStats = {
-        today_orders: 10,
-        unassigned_jobs: 3,
-        pending_leaves: 2,
-        monthly_revenue: 50000000,
-        staff_count: 15,
-        completed_jobs_today: 7,
+        jobs_pending: 3,
+        jobs_today: 7,
+        orders_pending: 5,
+        orders_this_week: 10,
+        staff_available: 12,
+        staff_total: 15,
+        leave_requests_pending: 2,
       };
       vi.mocked(apiClient.get).mockResolvedValue({ data: mockStats });
 
@@ -116,25 +117,28 @@ describe('Admin API', () => {
 
     it('should create new job', async () => {
       const newJob = {
-        order_id: 1,
-        service_id: 1,
+        order_id: '1',
         scheduled_date: '2024-01-15',
-        scheduled_time_slot: '08:00-10:00',
+        scheduled_time: '08:00:00',
+        estimated_duration_mins: 90,
+        base_payment: 500000,
       };
-      vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 1, ...newJob } });
+      const mockResponse = { id: 'job-1', message: 'Job created' };
+      vi.mocked(apiClient.post).mockResolvedValue({ data: mockResponse });
 
-      await adminApi.createJob(newJob);
+      const result = await adminApi.createJob(newJob);
 
       expect(apiClient.post).toHaveBeenCalledWith('/admin/jobs', newJob);
+      expect(result).toEqual(mockResponse);
     });
 
     it('should update job', async () => {
       const updateData = { notes: 'Updated notes' };
-      vi.mocked(apiClient.put).mockResolvedValue({ data: { id: 1, ...updateData } });
+      vi.mocked(apiClient.patch).mockResolvedValue({ data: { id: 1, ...updateData } });
 
       await adminApi.updateJob(1, updateData);
 
-      expect(apiClient.put).toHaveBeenCalledWith('/admin/jobs/1', updateData);
+      expect(apiClient.patch).toHaveBeenCalledWith('/admin/jobs/1', updateData);
     });
 
     it('should get staff suggestions for job', async () => {
@@ -158,14 +162,20 @@ describe('Admin API', () => {
     });
 
     it('should auto-assign jobs for a date', async () => {
-      vi.mocked(apiClient.post).mockResolvedValue({ data: { assigned_count: 5 } });
+      const payload = {
+        assigned: [{ job_id: '1', staff_id: '2', staff_name: 'NV A' }],
+        unassigned: [{ job_id: '3', reason: 'No staff' }],
+        assigned_count: 1,
+      };
+      vi.mocked(apiClient.post).mockResolvedValue({ data: payload });
 
-      const result = await adminApi.autoAssign('2024-01-15');
+      const result = await adminApi.autoAssign('2024-01-01', '2024-01-15');
 
       expect(apiClient.post).toHaveBeenCalledWith('/admin/scheduling/auto-assign', {
-        date: '2024-01-15',
+        date_from: '2024-01-01',
+        date_to: '2024-01-15',
       });
-      expect(result).toEqual({ assigned_count: 5 });
+      expect(result).toEqual(payload);
     });
   });
 
@@ -187,8 +197,8 @@ describe('Admin API', () => {
       await adminApi.reviewLeave(1, 'approve', 'Approved');
 
       expect(apiClient.post).toHaveBeenCalledWith('/admin/leave-requests/1/review', {
-        action: 'approve',
-        note: 'Approved',
+        status: 'approved',
+        review_notes: 'Approved',
       });
     });
 
@@ -198,32 +208,8 @@ describe('Admin API', () => {
       await adminApi.reviewLeave(1, 'reject', 'Rejected due to workload');
 
       expect(apiClient.post).toHaveBeenCalledWith('/admin/leave-requests/1/review', {
-        action: 'reject',
-        note: 'Rejected due to workload',
-      });
-    });
-  });
-
-  describe('Transfer Request Management', () => {
-    it('should fetch transfer requests', async () => {
-      const mockResponse = { items: [], total: 0 };
-      vi.mocked(apiClient.get).mockResolvedValue({ data: mockResponse });
-
-      await adminApi.getTransferRequests({ status: 'pending' });
-
-      expect(apiClient.get).toHaveBeenCalledWith('/admin/transfer-requests', {
-        params: { status: 'pending' },
-      });
-    });
-
-    it('should review transfer request', async () => {
-      vi.mocked(apiClient.post).mockResolvedValue({ data: { success: true } });
-
-      await adminApi.reviewTransfer(1, 'approve');
-
-      expect(apiClient.post).toHaveBeenCalledWith('/admin/transfer-requests/1/review', {
-        action: 'approve',
-        new_staff_id: undefined,
+        status: 'rejected',
+        review_notes: 'Rejected due to workload',
       });
     });
   });
@@ -248,7 +234,7 @@ describe('Admin API', () => {
       });
 
       expect(apiClient.get).toHaveBeenCalledWith('/admin/finance/summary', {
-        params: { start_date: '2024-01-01', end_date: '2024-01-31' },
+        params: { year: 2024, month: 1 },
       });
     });
 

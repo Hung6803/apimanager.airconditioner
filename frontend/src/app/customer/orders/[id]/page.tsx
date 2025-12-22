@@ -80,6 +80,10 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
 
   const canCancel = ['pending', 'pending_payment'].includes(order.status);
   const showPayment = order.status === 'pending_payment';
+  const preferredTimeKey = order.preferred_time ?? order.preferred_time_slot ?? null;
+  const preferredTimeLabel = preferredTimeKey
+    ? PREFERRED_TIME_LABELS[preferredTimeKey]
+    : 'Chưa cập nhật';
 
   return (
     <div className="space-y-4">
@@ -99,7 +103,7 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
 
       {/* Payment Section */}
       {showPayment && (
-        <PaymentSection orderId={order.id} amount={order.total} />
+        <PaymentSection orderId={Number(order.id)} amount={order.total} />
       )}
 
       {/* Order Items */}
@@ -153,7 +157,7 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
           </div>
           <div className="flex items-center gap-3">
             <Clock className="h-5 w-5 text-muted-foreground" />
-            <p className="text-sm">{PREFERRED_TIME_LABELS[order.preferred_time]}</p>
+            <p className="text-sm">{preferredTimeLabel}</p>
           </div>
           {order.notes && (
             <div className="bg-gray-50 rounded-lg p-3 mt-3">

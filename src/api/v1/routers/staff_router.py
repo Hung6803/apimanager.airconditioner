@@ -5,7 +5,9 @@ from ninja import Router
 from ninja.pagination import paginate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.db.models import Sum
+from django.db.models import Sum, F, Value
+from django.db.models.functions import Coalesce
+from decimal import Decimal
 from datetime import date
 from apps.scheduling.models import (
     Job,
@@ -27,6 +29,7 @@ from ..schemas.staff_schemas import (
     SwapRequestSchema,
     StaffProfileSchema,
     SalaryReportSchema,
+    StaffStatsSchema,
 )
 from ..schemas.auth_schemas import MessageSchema, ErrorSchema
 from ..permissions import StaffAuth
@@ -46,6 +49,67 @@ def get_profile(request):
         "skills": profile.skills,
         "is_available": profile.is_available,
         "max_daily_jobs": profile.max_daily_jobs,
+    }
+
+
+@router.get("/stats", response=StaffStatsSchema)
+def get_staff_stats(request):
+    """Get staff dashboard statistics."""
+    from datetime import timedelta
+
+    today = timezone.now().date()
+    week_start = today - timedelta(days=today.weekday())
+    month_start = today.replace(day=1)
+
+    # Jobs assigned to this staff
+    jobs_today = Job.objects.filter(
+        assigned_staff=request.auth,
+        scheduled_date=today,
+        is_active=True
+    ).count()
+
+    jobs_this_week = Job.objects.filter(
+        assigned_staff=request.auth,
+        scheduled_date__gte=week_start,
+        is_active=True
+    ).count()
+
+    jobs_pending = Job.objects.filter(
+        assigned_staff=request.auth,
+        status=JobStatus.ASSIGNED,
+        is_active=True
+    ).count()
+
+    jobs_in_progress = Job.objects.filter(
+        assigned_staff=request.auth,
+        status=JobStatus.IN_PROGRESS,
+        is_active=True
+    ).count()
+
+    jobs_completed_month = Job.objects.filter(
+        assigned_staff=request.auth,
+        status=JobStatus.COMPLETED,
+        completed_at__date__gte=month_start,
+        is_active=True
+    ).count()
+
+    # Earnings this month
+    earnings_agg = Job.objects.filter(
+        assigned_staff=request.auth,
+        status=JobStatus.COMPLETED,
+        completed_at__date__gte=month_start
+    ).aggregate(
+        total=Coalesce(Sum(F('base_payment') + F('bonus_payment')), Value(Decimal('0')))
+    )
+    earnings = earnings_agg['total']
+
+    return {
+        "jobs_today": jobs_today,
+        "jobs_this_week": jobs_this_week,
+        "jobs_pending": jobs_pending,
+        "jobs_in_progress": jobs_in_progress,
+        "jobs_completed_month": jobs_completed_month,
+        "earnings_month": earnings,
     }
 
 
@@ -234,14 +298,14 @@ def get_salary_report(request, year: int, month: int):
         completed_at__month=month,
     )
     agg = jobs.aggregate(
-        total_base=Sum("base_payment"),
-        total_bonus=Sum("bonus_payment"),
+        total_base=Coalesce(Sum("base_payment"), Value(Decimal('0'))),
+        total_bonus=Coalesce(Sum("bonus_payment"), Value(Decimal('0'))),
     )
     return {
         "month": month,
         "year": year,
         "completed_jobs": jobs.count(),
-        "total_base_payment": agg["total_base"] or 0,
-        "total_bonus_payment": agg["total_bonus"] or 0,
-        "total_earnings": (agg["total_base"] or 0) + (agg["total_bonus"] or 0),
+        "total_base_payment": agg["total_base"],
+        "total_bonus_payment": agg["total_bonus"],
+        "total_earnings": agg["total_base"] + agg["total_bonus"],
     }

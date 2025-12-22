@@ -5,8 +5,11 @@ from ninja import Router
 from ninja.pagination import paginate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.db.models import Sum, F
+from django.db.models import Sum, F, Q, Exists, OuterRef
+from django.core.cache import cache
+from django.http import JsonResponse
 from datetime import date
+from functools import wraps
 from apps.users.models import User, UserRole, StaffProfile
 from apps.orders.models import Order, OrderStatus
 from apps.scheduling.models import Job, LeaveRequest, LeaveRequestStatus, JobStatus
@@ -16,18 +19,64 @@ from ..schemas.admin_schemas import (
     JobCreateSchema,
     JobUpdateSchema,
     JobAdminSchema,
+    AdminOrderSchema,
     LeaveReviewSchema,
     LeaveAdminSchema,
     StaffCreateSchema,
     StaffListSchema,
     FinancialSummarySchema,
     OrderFinanceSchema,
+    ServiceSchema,
+    ServiceCreateSchema,
+    ServiceUpdateSchema,
+    SkillSchema,
+    SkillCreateSchema,
+    SkillUpdateSchema,
+    AdminDashboardStatsSchema,
+    StaffDetailSchema,
+    StaffUpdateSchema,
 )
+from apps.products.models import Service, Skill
 from ..schemas.auth_schemas import MessageSchema, ErrorSchema
 from ..permissions import AdminAuth
 from services.scheduling_service import SchedulingService
 
 router = Router(tags=["admin"], auth=AdminAuth())
+
+
+# Rate limiting decorator
+def rate_limit(max_requests=60, window=60):
+    """
+    Rate limiting decorator using Django cache.
+    Args:
+        max_requests: Maximum requests allowed
+        window: Time window in seconds
+    """
+    def decorator(func):
+        @wraps(func)
+        def wrapper(request, *args, **kwargs):
+            # Get client IP
+            ip = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0] or \
+                 request.META.get('REMOTE_ADDR', '')
+
+            # Create cache key
+            cache_key = f"rate_limit:{func.__name__}:{ip}"
+
+            # Get current request count
+            requests = cache.get(cache_key, 0)
+
+            if requests >= max_requests:
+                return JsonResponse(
+                    {"error": f"Rate limit exceeded. Max {max_requests} requests per {window} seconds."},
+                    status=429
+                )
+
+            # Increment counter
+            cache.set(cache_key, requests + 1, window)
+
+            return func(request, *args, **kwargs)
+        return wrapper
+    return decorator
 
 
 # === Scheduling ===
@@ -72,7 +121,11 @@ def list_jobs(
     unassigned: bool = False,
 ):
     """List jobs with optional filters."""
-    qs = Job.objects.filter(is_active=True).select_related("order", "assigned_staff")
+    qs = (
+        Job.objects.filter(is_active=True)
+        .select_related("order__customer", "assigned_staff")
+        .prefetch_related("order__items__service", "order__items__product")
+    )
     if status:
         qs = qs.filter(status=status)
     if date_from:
@@ -112,6 +165,35 @@ def assign_job(request, job_id: str, payload: JobAssignSchema):
     return {"message": f"Job assigned to {staff.get_full_name() or staff.username}"}
 
 
+@router.get("/jobs/{job_id}/suggestions", response=list[StaffSuggestionSchema])
+def get_job_suggestions(request, job_id: str):
+    """Get staff suggestions for an existing job."""
+    job = get_object_or_404(
+        Job.objects.select_related("order").prefetch_related("order__items__service"),
+        id=job_id,
+    )
+    service_types = [
+        item.service.service_type
+        for item in job.order.items.all()
+        if item.service
+    ]
+    suggestions = SchedulingService.get_staff_suggestions(
+        target_date=job.scheduled_date,
+        service_types=service_types,
+        district=job.order.district,
+    )
+    return [
+        {
+            "staff_id": s.staff_id,
+            "staff_name": s.staff_name,
+            "score": s.score,
+            "reasons": s.reasons,
+            "warnings": s.warnings,
+        }
+        for s in suggestions
+    ]
+
+
 @router.patch("/jobs/{job_id}", response={200: MessageSchema})
 def update_job(request, job_id: str, payload: JobUpdateSchema):
     """Update job details."""
@@ -125,6 +207,43 @@ def update_job(request, job_id: str, payload: JobUpdateSchema):
     return {"message": "Job updated"}
 
 
+@router.get("/orders/manage", response=list[AdminOrderSchema])
+@paginate
+def list_customer_orders(
+    request,
+    status: str = None,
+    preferred_date: date | None = None,
+    search: str = None,
+    has_job: bool | None = None,
+):
+    """List customer orders for job creation workflow."""
+    qs = Order.objects.filter(is_active=True).prefetch_related("items__service")
+    if status:
+        qs = qs.filter(status=status)
+    if preferred_date:
+        qs = qs.filter(preferred_date=preferred_date)
+    if search:
+        # Sanitize search input: strip whitespace, limit length
+        search_clean = search.strip()[:100]
+        if search_clean:
+            qs = qs.filter(
+                Q(order_number__icontains=search_clean)
+                | Q(customer__username__icontains=search_clean)
+                | Q(customer__phone__icontains=search_clean)
+                | Q(address__icontains=search_clean)
+            )
+
+    jobs_exists = Job.objects.filter(order_id=OuterRef("pk"), is_active=True)
+    qs = qs.annotate(has_job=Exists(jobs_exists))
+
+    if has_job is True:
+        qs = qs.filter(has_job=True)
+    elif has_job is False:
+        qs = qs.filter(has_job=False)
+
+    return qs.order_by("-created_at")
+
+
 @router.post("/scheduling/auto-assign", response=dict)
 def auto_assign_jobs(request, date_from: date, date_to: date):
     """Auto-assign unassigned jobs in date range."""
@@ -135,7 +254,11 @@ def auto_assign_jobs(request, date_from: date, date_to: date):
         is_active=True,
     ).select_related("order")
     result = SchedulingService.auto_assign_jobs(list(jobs))
-    return result
+    return {
+        "assigned": result.get("assigned", []),
+        "unassigned": result.get("unassigned", []),
+        "assigned_count": len(result.get("assigned", [])),
+    }
 
 
 # === Leave Management ===
@@ -172,20 +295,32 @@ def review_leave_request(request, leave_id: str, payload: LeaveReviewSchema):
 @router.get("/staff", response=list[StaffListSchema])
 def list_staff(request, available_only: bool = False):
     """List all staff members."""
+    from django.db.models import Count, Case, When, IntegerField
+
+    today = timezone.now().date()
+
+    # Optimize with annotate to avoid N+1 query
     qs = User.objects.filter(
         role=UserRole.STAFF, is_active=True
-    ).select_related("staff_profile")
+    ).select_related("staff_profile").annotate(
+        jobs_today_count=Count(
+            Case(
+                When(
+                    assigned_jobs__scheduled_date=today,
+                    assigned_jobs__status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+                    assigned_jobs__is_active=True,
+                    then=1
+                ),
+                output_field=IntegerField()
+            )
+        )
+    )
+
     if available_only:
         qs = qs.filter(staff_profile__is_available=True)
 
-    today = timezone.now().date()
     result = []
     for staff in qs:
-        jobs_today = Job.objects.filter(
-            assigned_staff=staff,
-            scheduled_date=today,
-            status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
-        ).count()
         result.append(
             {
                 "id": str(staff.id),
@@ -194,7 +329,7 @@ def list_staff(request, available_only: bool = False):
                 "employee_code": staff.staff_profile.employee_code,
                 "skills": staff.staff_profile.skills,
                 "is_available": staff.staff_profile.is_available,
-                "jobs_today": jobs_today,
+                "jobs_today": staff.jobs_today_count,
             }
         )
     return result
@@ -267,3 +402,301 @@ def list_orders_finance(request, year: int, month: int, payment_status: str = No
     if payment_status:
         qs = qs.filter(payment_status=payment_status)
     return qs
+
+
+# === Services ===
+@router.get("/services", response=list[ServiceSchema])
+def list_services(request):
+    """List all services (for staff skill selection)."""
+    return Service.objects.filter(is_active=True)
+
+
+@router.post("/services", response={201: ServiceSchema, 400: ErrorSchema})
+def create_service(request, payload: ServiceCreateSchema):
+    """Create a new service."""
+    if Service.objects.filter(name=payload.name, is_active=True).exists():
+        return 400, {"error": "Service with this name already exists"}
+    service = Service.objects.create(
+        name=payload.name,
+        service_type=payload.service_type,
+        description=payload.description,
+        base_price=payload.base_price,
+        estimated_duration_mins=payload.estimated_duration_mins,
+    )
+    return 201, service
+
+
+@router.get("/services/{service_id}", response={200: ServiceSchema, 404: ErrorSchema})
+def get_service(request, service_id: str):
+    """Get a service by ID."""
+    service = get_object_or_404(Service, id=service_id, is_active=True)
+    return service
+
+
+@router.patch("/services/{service_id}", response={200: ServiceSchema, 400: ErrorSchema})
+def update_service(request, service_id: str, payload: ServiceUpdateSchema):
+    """Update a service."""
+    service = get_object_or_404(Service, id=service_id, is_active=True)
+    for field, value in payload.dict(exclude_unset=True).items():
+        if value is not None:
+            setattr(service, field, value)
+    service.save()
+    return service
+
+
+@router.delete("/services/{service_id}", response={200: MessageSchema, 404: ErrorSchema})
+def delete_service(request, service_id: str):
+    """Soft delete a service."""
+    service = get_object_or_404(Service, id=service_id, is_active=True)
+    service.is_active = False
+    service.save()
+    return {"message": "Service deleted"}
+
+
+# === Skills ===
+@router.get("/skills", response=list[SkillSchema])
+def list_skills(request):
+    """List all skills (for staff skill assignment)."""
+    return Skill.objects.filter(is_active=True)
+
+
+@router.post("/skills", response={201: SkillSchema, 400: ErrorSchema})
+def create_skill(request, payload: SkillCreateSchema):
+    """Create a new skill."""
+    if Skill.objects.filter(name=payload.name, is_active=True).exists():
+        return 400, {"error": "Skill with this name already exists"}
+    skill = Skill.objects.create(
+        name=payload.name,
+        description=payload.description,
+    )
+    return 201, skill
+
+
+@router.get("/skills/{skill_id}", response={200: SkillSchema, 404: ErrorSchema})
+def get_skill(request, skill_id: str):
+    """Get a skill by ID."""
+    skill = get_object_or_404(Skill, id=skill_id, is_active=True)
+    return skill
+
+
+@router.patch("/skills/{skill_id}", response={200: SkillSchema, 400: ErrorSchema})
+def update_skill(request, skill_id: str, payload: SkillUpdateSchema):
+    """Update a skill."""
+    skill = get_object_or_404(Skill, id=skill_id, is_active=True)
+    for field, value in payload.dict(exclude_unset=True).items():
+        if value is not None:
+            setattr(skill, field, value)
+    skill.save()
+    return skill
+
+
+@router.delete("/skills/{skill_id}", response={200: MessageSchema, 404: ErrorSchema})
+def delete_skill(request, skill_id: str):
+    """Soft delete a skill."""
+    skill = get_object_or_404(Skill, id=skill_id, is_active=True)
+    skill.is_active = False
+    skill.save()
+    return {"message": "Skill deleted"}
+
+
+# === Dashboard ===
+@router.get("/dashboard/stats", response=AdminDashboardStatsSchema)
+@rate_limit(max_requests=60, window=60)  # 60 requests per minute
+def get_dashboard_stats(request):
+    """Get admin dashboard statistics."""
+    from datetime import timedelta
+
+    today = timezone.now().date()
+    week_ago = today - timedelta(days=7)
+
+    # Count jobs by status
+    jobs_pending = Job.objects.filter(
+        status=JobStatus.ASSIGNED,
+        is_active=True
+    ).count()
+
+    jobs_today = Job.objects.filter(
+        scheduled_date=today,
+        is_active=True
+    ).count()
+
+    # Count orders
+    orders_pending = Order.objects.filter(
+        status__in=[OrderStatus.PENDING, OrderStatus.CONFIRMED],
+        is_active=True
+    ).count()
+
+    orders_this_week = Order.objects.filter(
+        created_at__date__gte=week_ago,
+        is_active=True
+    ).count()
+
+    # Staff stats
+    staff_available = User.objects.filter(
+        role=UserRole.STAFF,
+        is_active=True,
+        staff_profile__is_available=True
+    ).count()
+
+    staff_total = User.objects.filter(
+        role=UserRole.STAFF,
+        is_active=True
+    ).count()
+
+    # Leave requests pending
+    leave_pending = LeaveRequest.objects.filter(
+        status=LeaveRequestStatus.PENDING
+    ).count()
+
+    return {
+        "jobs_pending": jobs_pending,
+        "jobs_today": jobs_today,
+        "orders_pending": orders_pending,
+        "orders_this_week": orders_this_week,
+        "staff_available": staff_available,
+        "staff_total": staff_total,
+        "leave_requests_pending": leave_pending,
+    }
+
+
+# === Staff Management (Additional CRUD) ===
+@router.get("/staff/{staff_id}", response={200: StaffDetailSchema, 404: ErrorSchema})
+def get_staff_detail(request, staff_id: str):
+    """Get detailed staff information."""
+    staff = get_object_or_404(
+        User.objects.select_related('staff_profile'),
+        id=staff_id,
+        role=UserRole.STAFF,
+        is_active=True
+    )
+
+    profile = staff.staff_profile
+
+    # Get job statistics
+    today = timezone.now().date()
+
+    jobs_total = Job.objects.filter(
+        assigned_staff=staff,
+        is_active=True
+    ).count()
+
+    jobs_completed = Job.objects.filter(
+        assigned_staff=staff,
+        status=JobStatus.COMPLETED,
+        is_active=True
+    ).count()
+
+    jobs_today = Job.objects.filter(
+        assigned_staff=staff,
+        scheduled_date=today,
+        is_active=True
+    ).count()
+
+    return {
+        "id": str(staff.id),
+        "username": staff.username,
+        "first_name": staff.first_name,
+        "last_name": staff.last_name,
+        "phone": staff.phone,
+        "email": staff.email,
+        "employee_code": profile.employee_code,
+        "skills": profile.skills,
+        "is_available": profile.is_available,
+        "max_daily_jobs": profile.max_daily_jobs,
+        "jobs_total": jobs_total,
+        "jobs_completed": jobs_completed,
+        "jobs_today": jobs_today,
+        "created_at": staff.date_joined,
+    }
+
+
+@router.put("/staff/{staff_id}", response={200: MessageSchema, 400: ErrorSchema, 404: ErrorSchema})
+def update_staff(request, staff_id: str, payload: StaffUpdateSchema):
+    """Update staff member information."""
+    staff = get_object_or_404(User, id=staff_id, role=UserRole.STAFF, is_active=True)
+    profile = staff.staff_profile
+
+    # Update user fields with proper validation
+    if payload.first_name is not None:
+        if not payload.first_name.strip():
+            return 400, {"error": "First name cannot be empty"}
+        staff.first_name = payload.first_name.strip()
+
+    if payload.last_name is not None:
+        if not payload.last_name.strip():
+            return 400, {"error": "Last name cannot be empty"}
+        staff.last_name = payload.last_name.strip()
+
+    if payload.phone is not None:
+        if not payload.phone.strip():
+            return 400, {"error": "Phone cannot be empty"}
+        staff.phone = payload.phone.strip()
+
+    if payload.email is not None:
+        if not payload.email.strip():
+            return 400, {"error": "Email cannot be empty"}
+        staff.email = payload.email.strip()
+
+    if payload.username is not None:
+        if not payload.username.strip():
+            return 400, {"error": "Username cannot be empty"}
+        username_clean = payload.username.strip()
+        if User.objects.filter(username=username_clean).exclude(id=staff_id).exists():
+            return 400, {"error": "Username already exists"}
+        staff.username = username_clean
+
+    # Update password if provided
+    if payload.password is not None:
+        if not payload.password or len(payload.password) < 6:
+            return 400, {"error": "Password must be at least 6 characters"}
+        staff.set_password(payload.password)
+
+    staff.save()
+
+    # Update profile fields with proper validation
+    if payload.employee_code is not None:
+        if not payload.employee_code.strip():
+            return 400, {"error": "Employee code cannot be empty"}
+        employee_code_clean = payload.employee_code.strip()
+        if StaffProfile.objects.filter(employee_code=employee_code_clean).exclude(user_id=staff_id).exists():
+            return 400, {"error": "Employee code already exists"}
+        profile.employee_code = employee_code_clean
+
+    if payload.skills is not None:
+        profile.skills = payload.skills
+
+    if payload.max_daily_jobs is not None:
+        if payload.max_daily_jobs < 1:
+            return 400, {"error": "Max daily jobs must be at least 1"}
+        profile.max_daily_jobs = payload.max_daily_jobs
+
+    if payload.is_available is not None:
+        profile.is_available = payload.is_available
+
+    profile.save()
+
+    return {"message": "Staff updated successfully"}
+
+
+@router.delete("/staff/{staff_id}", response={200: MessageSchema, 400: ErrorSchema, 404: ErrorSchema})
+def delete_staff(request, staff_id: str):
+    """Soft delete staff member (set is_active=False)."""
+    staff = get_object_or_404(User, id=staff_id, role=UserRole.STAFF, is_active=True)
+
+    # Check for active jobs
+    active_jobs = Job.objects.filter(
+        assigned_staff=staff,
+        status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+        is_active=True
+    ).count()
+
+    if active_jobs > 0:
+        return 400, {
+            "error": f"Cannot delete staff with {active_jobs} active job(s). Reassign or complete jobs first."
+        }
+
+    # Soft delete
+    staff.is_active = False
+    staff.save()
+
+    return {"message": f"Staff {staff.get_full_name() or staff.username} deleted successfully"}

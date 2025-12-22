@@ -184,3 +184,13 @@ class SalaryReportSchema(Schema):
     total_base_payment: Decimal
     total_bonus_payment: Decimal
     total_earnings: Decimal
+
+
+class StaffStatsSchema(Schema):
+    """Staff dashboard statistics schema."""
+    jobs_today: int
+    jobs_this_week: int
+    jobs_pending: int
+    jobs_in_progress: int
+    jobs_completed_month: int
+    earnings_month: Decimal

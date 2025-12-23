@@ -17,7 +17,7 @@ class TestSchedulingService:
         """Staff with matching skills are returned."""
         suggestions = SchedulingService.get_staff_suggestions(
             target_date=date.today(),
-            service_types=["installation"],
+            required_skills=["installation"],
             district="District 1",
         )
         assert len(suggestions) > 0
@@ -28,7 +28,7 @@ class TestSchedulingService:
         """Suggestions include scoring reasons."""
         suggestions = SchedulingService.get_staff_suggestions(
             target_date=date.today(),
-            service_types=["installation"],
+            required_skills=["installation"],
             district="District 1",
         )
         assert len(suggestions) > 0
@@ -41,7 +41,7 @@ class TestSchedulingService:
 
         suggestions = SchedulingService.get_staff_suggestions(
             target_date=date.today(),
-            service_types=["installation"],
+            required_skills=["installation"],
             district="District 1",
         )
         staff_ids = [s.staff_id for s in suggestions]
@@ -63,7 +63,7 @@ class TestSchedulingService:
 
         suggestions = SchedulingService.get_staff_suggestions(
             target_date=date.today(),
-            service_types=["installation"],
+            required_skills=["installation"],
             district="District 1",
         )
         staff_ids = [s.staff_id for s in suggestions]
@@ -81,7 +81,7 @@ class TestSchedulingService:
 
         suggestions = SchedulingService.get_staff_suggestions(
             target_date=date.today(),
-            service_types=["installation"],
+            required_skills=["installation"],
             district="District 1",
         )
         staff_ids = [s.staff_id for s in suggestions]
@@ -100,7 +100,7 @@ class TestSchedulingService:
 
         suggestions = SchedulingService.get_staff_suggestions(
             target_date=date.today(),
-            service_types=["installation"],
+            required_skills=["installation"],
             district="District 1",
             limit=3,
         )

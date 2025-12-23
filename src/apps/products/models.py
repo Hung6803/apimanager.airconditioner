@@ -41,6 +41,22 @@ class ServiceType(models.TextChoices):
     REPAIR = "repair", "Repair"
 
 
+class Skill(SoftDeleteModel):
+    """Staff skills for service assignments."""
+
+    name = models.CharField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "skills"
+        verbose_name = "Skill"
+        verbose_name_plural = "Skills"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Service(SoftDeleteModel):
     """Service offerings (installation, maintenance, repair)."""
 
@@ -49,7 +65,13 @@ class Service(SoftDeleteModel):
     description = models.TextField(blank=True)
     base_price = models.DecimalField(max_digits=12, decimal_places=0)  # VND
     estimated_duration_mins = models.PositiveIntegerField(default=60)
-    required_skills = models.JSONField(default=list)
+    # Many-to-many relationship with skills required for this service
+    skills = models.ManyToManyField(
+        Skill,
+        related_name="services",
+        blank=True,
+        help_text="Skills required to perform this service",
+    )
 
     class Meta:
         db_table = "services"

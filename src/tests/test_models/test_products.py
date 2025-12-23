@@ -85,18 +85,23 @@ class TestServiceModel:
     """Test Service model."""
 
     def test_create_service(self):
-        """Test creating a service."""
+        """Test creating a service with skills."""
+        from apps.products.models import Skill
+        # Create skills first
+        skill = Skill.objects.create(name="installation", description="Installation skill")
         service = Service.objects.create(
             name="AC Installation",
             service_type=ServiceType.INSTALLATION,
             base_price=500000,
             estimated_duration_mins=120,
-            required_skills=["installation"],
         )
+        # Add skill via M2M relationship
+        service.skills.add(skill)
         assert service.name == "AC Installation"
         assert service.service_type == ServiceType.INSTALLATION
         assert service.base_price == 500000
-        assert "installation" in service.required_skills
+        assert service.skills.count() == 1
+        assert service.skills.first().name == "installation"
 
     def test_service_str(self):
         """Test service string representation."""

@@ -109,6 +109,7 @@ export interface CreateJobInput {
   order_id: string;
   scheduled_date: string; // YYYY-MM-DD
   scheduled_time: string; // HH:mm:ss
+  assigned_staff_id: string; // Mandatory staff assignment
   estimated_duration_mins?: number;
   base_payment?: number;
 }
@@ -133,6 +134,7 @@ export interface AdminOrder {
   preferred_date?: string;
   preferred_time_slot?: string | null;
   service_types: string[];
+  skill_names: string[];  // Skill names from Service.skills M2M for staff matching
   total: number;
   created_at: string;
   has_job: boolean;
@@ -197,6 +199,11 @@ export interface FinanceOrder {
 }
 
 // Services
+export interface ServiceSkill {
+  id: string;
+  name: string;
+}
+
 export interface AdminService {
   id: string;
   name: string;
@@ -204,6 +211,7 @@ export interface AdminService {
   description: string;
   base_price: number;
   estimated_duration_mins: number;
+  skills: ServiceSkill[];  // Skills required for this service
 }
 
 export type ServiceType = 'installation' | 'maintenance' | 'repair';
@@ -226,6 +234,7 @@ export interface CreateServiceInput {
   description?: string;
   base_price: number;
   estimated_duration_mins: number;
+  skill_ids?: string[];  // IDs of skills required for this service
 }
 
 export interface UpdateServiceInput {
@@ -234,6 +243,7 @@ export interface UpdateServiceInput {
   description?: string;
   base_price?: number;
   estimated_duration_mins?: number;
+  skill_ids?: string[];  // Update skills if provided
 }
 
 // Skills

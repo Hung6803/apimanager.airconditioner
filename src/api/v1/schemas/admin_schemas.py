@@ -23,10 +23,11 @@ class JobAssignSchema(Schema):
 
 
 class JobCreateSchema(Schema):
-    """Schema for creating a job from order."""
+    """Schema for creating a job from order with mandatory staff assignment."""
     order_id: str
     scheduled_date: date
     scheduled_time: time
+    assigned_staff_id: str  # Mandatory staff assignment
     estimated_duration_mins: int = 60
     base_payment: Decimal = Decimal("0")
 
@@ -150,6 +151,7 @@ class AdminOrderSchema(Schema):
     preferred_date: Optional[date] = None
     preferred_time_slot: Optional[str] = None
     service_types: list[str]
+    skill_names: list[str]  # Skill names from Service.skills M2M for staff matching
     total: Decimal
     created_at: datetime
     has_job: bool
@@ -173,6 +175,16 @@ class AdminOrderSchema(Schema):
             for item in obj.items.all()
             if item.service
         ]
+
+    @staticmethod
+    def resolve_skill_names(obj):
+        """Extract skill names from Service.skills M2M for staff matching."""
+        skills = set()
+        for item in obj.items.all():
+            if item.service:
+                for skill in item.service.skills.filter(is_active=True):
+                    skills.add(skill.name)
+        return list(skills)
 
     @staticmethod
     def resolve_has_job(obj):
@@ -253,27 +265,43 @@ class OrderFinanceSchema(Schema):
 
 
 # === Services ===
-class ServiceSchema(Schema):
-    """Schema for service in admin view (used for staff skill selection)."""
+class ServiceSkillSchema(Schema):
+    """Schema for skill in service view (minimal info)."""
     id: str
     name: str
-    service_type: str
-    description: str
-    base_price: Decimal
-    estimated_duration_mins: int
 
     @staticmethod
     def resolve_id(obj):
         return str(obj.id)
 
 
+class ServiceSchema(Schema):
+    """Schema for service in admin view."""
+    id: str
+    name: str
+    service_type: str
+    description: str
+    base_price: Decimal
+    estimated_duration_mins: int
+    skills: list[ServiceSkillSchema]  # Skills required for this service
+
+    @staticmethod
+    def resolve_id(obj):
+        return str(obj.id)
+
+    @staticmethod
+    def resolve_skills(obj):
+        return obj.skills.filter(is_active=True)
+
+
 class ServiceCreateSchema(Schema):
-    """Schema for creating a service."""
+    """Schema for creating a service with skills."""
     name: str
     service_type: str  # installation, maintenance, repair
     description: str = ""
     base_price: Decimal = Decimal("0")
     estimated_duration_mins: int = 60
+    skill_ids: list[str] = []  # IDs of skills required for this service
 
 
 class ServiceUpdateSchema(Schema):
@@ -283,6 +311,7 @@ class ServiceUpdateSchema(Schema):
     description: Optional[str] = None
     base_price: Optional[Decimal] = None
     estimated_duration_mins: Optional[int] = None
+    skill_ids: Optional[list[str]] = None  # Update skills if provided
 
 
 # === Skills ===

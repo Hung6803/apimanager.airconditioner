@@ -120,10 +120,12 @@ export const adminApi = {
 
   // Jobs
   getJobs: async (params?: {
-    date?: string;
+    date_from?: string;  // Filter by start date (YYYY-MM-DD)
+    date_to?: string;    // Filter by end date (YYYY-MM-DD)
     status?: string;
     search?: string;
     id?: number;
+    unassigned?: boolean;
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<AdminJob>> => {

@@ -132,16 +132,21 @@ def sample_product(db):
 
 @pytest.fixture
 def sample_service(db):
-    """Create a sample service."""
-    from apps.products.models import Service, ServiceType
+    """Create a sample service with skills."""
+    from apps.products.models import Service, ServiceType, Skill
 
-    return Service.objects.create(
+    # Create skill first
+    skill, _ = Skill.objects.get_or_create(name="installation", defaults={"description": "Installation skill"})
+
+    service = Service.objects.create(
         name="AC Installation",
         service_type=ServiceType.INSTALLATION,
         base_price=500000,
         estimated_duration_mins=120,
-        required_skills=["installation"],
     )
+    # Add skill via M2M relationship
+    service.skills.add(skill)
+    return service
 
 
 @pytest.fixture

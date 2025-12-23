@@ -1,5 +1,10 @@
 """
 Scheduling service for semi-automatic job assignment.
+
+Staff skill matching:
+- Service.skills (M2M) -> Skill names
+- StaffProfile.skills (JSON) -> Skill names
+- Matching is done by comparing skill names (case-insensitive)
 """
 from dataclasses import dataclass
 from datetime import date
@@ -33,7 +38,7 @@ class SchedulingService:
     def get_staff_suggestions(
         cls,
         target_date: date,
-        service_types: list[str],
+        required_skills: list[str],
         district: str,
         limit: int = 5,
     ) -> list[StaffSuggestion]:
@@ -47,7 +52,7 @@ class SchedulingService:
 
         Args:
             target_date: Date of the job
-            service_types: Required skills (e.g., ["installation", "repair"])
+            required_skills: Required skill names from Service.skills
             district: Customer district for proximity scoring
             limit: Max number of suggestions to return
 
@@ -73,7 +78,7 @@ class SchedulingService:
         suggestions = []
         for staff in staff_qs:
             score, reasons, warnings = cls._score_staff(
-                staff, target_date, service_types, district
+                staff, target_date, required_skills, district
             )
             if score > 0:
                 suggestions.append(
@@ -95,11 +100,17 @@ class SchedulingService:
         cls,
         staff: User,
         target_date: date,
-        service_types: list[str],
+        required_skills: list[str],
         district: str,
     ) -> tuple[float, list[str], list[str]]:
         """
         Calculate weighted score for a staff member.
+
+        Args:
+            staff: Staff user to score
+            target_date: Date of the job
+            required_skills: List of skill names required for the job
+            district: Customer district for proximity scoring
 
         Returns:
             Tuple of (score, reasons, warnings)
@@ -109,13 +120,19 @@ class SchedulingService:
         warnings = []
         profile = staff.staff_profile
 
+        # Normalize skill names for comparison (case-insensitive)
+        staff_skills_lower = {s.lower() for s in profile.skills}
+        required_skills_lower = {s.lower() for s in required_skills} if required_skills else set()
+
         # Skill match (0-30 points) - HARD CONSTRAINT
-        if service_types:
-            matching_skills = set(profile.skills) & set(service_types)
+        if required_skills_lower:
+            matching_skills = staff_skills_lower & required_skills_lower
             if matching_skills:
-                skill_score = (len(matching_skills) / len(service_types)) * cls.WEIGHTS["skill_match"]
+                skill_score = (len(matching_skills) / len(required_skills_lower)) * cls.WEIGHTS["skill_match"]
                 score += skill_score
-                reasons.append(f"Skills: {', '.join(matching_skills)}")
+                # Display original case from staff skills
+                display_skills = [s for s in profile.skills if s.lower() in matching_skills]
+                reasons.append(f"Skills: {', '.join(display_skills)}")
             else:
                 warnings.append("No matching skills")
                 return 0, reasons, warnings  # Hard constraint failed
@@ -168,16 +185,21 @@ class SchedulingService:
         jobs = sorted(jobs, key=lambda j: (j.scheduled_date, j.scheduled_time))
 
         for job in jobs:
-            # Get service types from order items
-            service_types = [
-                item.service.service_type
-                for item in job.order.items.all()
-                if item.service
-            ]
+            # Get required skills from service's M2M skill relationship
+            required_skills = []
+            for item in job.order.items.all():
+                if item.service:
+                    # Get skill names from Service.skills M2M
+                    skill_names = list(
+                        item.service.skills.filter(is_active=True).values_list("name", flat=True)
+                    )
+                    required_skills.extend(skill_names)
+            # Remove duplicates
+            required_skills = list(set(required_skills))
 
             suggestions = cls.get_staff_suggestions(
                 target_date=job.scheduled_date,
-                service_types=service_types,
+                required_skills=required_skills,
                 district=job.order.district,
                 limit=1,
             )

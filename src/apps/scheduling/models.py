@@ -8,6 +8,7 @@ from apps.core.models import SoftDeleteModel, TimeStampedModel
 
 class JobStatus(models.TextChoices):
     """Job status choices."""
+    PENDING = "pending", "Pending"  # Job created but no staff assigned yet
     ASSIGNED = "assigned", "Assigned"
     ACCEPTED = "accepted", "Accepted"
     IN_PROGRESS = "in_progress", "In Progress"
@@ -93,7 +94,7 @@ class Job(SoftDeleteModel):
     status = models.CharField(
         max_length=20,
         choices=JobStatus.choices,
-        default=JobStatus.ASSIGNED,
+        default=JobStatus.PENDING,  # Jobs start as pending until staff assigned
     )
     scheduled_date = models.DateField()
     scheduled_time = models.TimeField()

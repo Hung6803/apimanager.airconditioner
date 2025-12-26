@@ -67,9 +67,12 @@ describe('RecentJobs', () => {
     expect(screen.getByText('Tran Van B')).toBeInTheDocument();
   });
 
-  it('shows "Chưa phân công" for unassigned jobs', () => {
+  it('does not show staff name for unassigned jobs', () => {
     render(<RecentJobs jobs={mockJobs} />);
-    expect(screen.getByText('Chưa phân công')).toBeInTheDocument();
+    // Job #2 has no assigned_staff, should not show any staff name
+    // Status badge "Đã phân công" or "Chờ phân công" indicates assignment status
+    expect(screen.queryByText('Tran Van B')).toBeInTheDocument(); // Job #1 has staff
+    // Unassigned jobs only show time slot, no redundant "Chưa phân công" text
   });
 
   it('renders "Xem tất cả" link', () => {

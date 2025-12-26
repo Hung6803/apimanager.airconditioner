@@ -38,7 +38,8 @@ export default function StaffManagementPage() {
   const deleteMutation = useMutation({
     mutationFn: adminApi.deleteStaff,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminQueryKeys.staff() });
+      // Use partial key to match all staff queries regardless of filter params
+      queryClient.invalidateQueries({ queryKey: ['admin', 'staff'] });
       toast.success('Xóa nhân viên thành công');
     },
     onError: () => {
@@ -46,7 +47,7 @@ export default function StaffManagementPage() {
     },
   });
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: string) => {
     if (confirm('Bạn có chắc chắn muốn xóa nhân viên này?')) {
       deleteMutation.mutate(id);
     }
@@ -102,7 +103,7 @@ export default function StaffManagementPage() {
         </div>
       ) : (
         <StaffTable
-          staff={data?.items || []}
+          staff={data || []}
           onDelete={handleDelete}
           isDeleting={deleteMutation.isPending}
         />

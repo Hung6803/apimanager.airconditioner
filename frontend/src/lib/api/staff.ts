@@ -11,6 +11,7 @@ import type {
   SalaryReport,
   CompleteJobInput,
   TransferJobInput,
+  OtherStaff,
 } from '@/types/staff';
 
 // Some staff endpoints currently use Ninja's @paginate decorator on the backend,
@@ -37,7 +38,8 @@ export const staffQueryKeys = {
   all: ['staff'] as const,
   profile: () => [...staffQueryKeys.all, 'profile'] as const,
   stats: () => [...staffQueryKeys.all, 'stats'] as const,
-  jobs: (params?: { date?: string; status?: string }) =>
+  otherStaff: (jobId?: string | number) => [...staffQueryKeys.all, 'other-staff', jobId] as const,
+  jobs: (params?: { date?: string; date_from?: string; date_to?: string; status?: string }) =>
     [...staffQueryKeys.all, 'jobs', params] as const,
   job: (id: string | number) => [...staffQueryKeys.all, 'jobs', id] as const,
   leaveRequests: () => [...staffQueryKeys.all, 'leave-requests'] as const,
@@ -60,9 +62,17 @@ export const staffApi = {
     return data;
   },
 
+  // Other staff (for transfer requests, filtered by job compatibility)
+  getOtherStaff: async (jobId?: string | number): Promise<OtherStaff[]> => {
+    const { data } = await apiClient.get('/staff/other-staff', {
+      params: jobId ? { job_id: jobId } : undefined,
+    });
+    return data;
+  },
+
   // Jobs
   getJobs: async (
-    params?: { date?: string; status?: string }
+    params?: { date?: string; date_from?: string; date_to?: string; status?: string }
   ): Promise<StaffJob[]> => {
     const { data } = await apiClient.get<StaffJob[] | PaginatedResponse<StaffJob>>(
       '/staff/jobs',

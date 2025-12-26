@@ -45,22 +45,28 @@ export function StaffSuggestions({
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="font-medium">{suggestion.name}</p>
+                <p className="font-medium">
+                  {'name' in suggestion && suggestion.name
+                    ? suggestion.name
+                    : ('staff_name' in suggestion
+                        ? (suggestion as any).staff_name
+                        : 'Nhân viên')}
+                </p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-sm text-muted-foreground">Điểm:</span>
                   <Badge
-                    variant={suggestion.score >= 80 ? 'default' : 'secondary'}
+                    variant={(suggestion.score || 0) >= 80 ? 'default' : 'secondary'}
                   >
                     {suggestion.score}
                   </Badge>
                   <span className="text-xs text-muted-foreground">
-                    ({suggestion.jobs_today} việc hôm nay)
+                    ({'jobs_today' in suggestion ? suggestion.jobs_today : 0} việc hôm nay)
                   </span>
                 </div>
               </div>
               <Button
                 size="sm"
-                onClick={() => onAssign(suggestion.staff_id)}
+                onClick={() => onAssign(Number(suggestion.staff_id))}
                 disabled={isLoading}
               >
                 <UserPlus className="h-4 w-4 mr-1" />

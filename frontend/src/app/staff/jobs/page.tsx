@@ -1,23 +1,47 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { staffApi, staffQueryKeys } from '@/lib/api/staff';
 import { JobListItem } from '@/components/staff/job-list-item';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format, addDays, subDays } from 'date-fns';
+import {
+  format,
+  addDays,
+  subDays,
+  addWeeks,
+  subWeeks,
+  startOfWeek,
+  endOfWeek,
+} from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, CalendarDays, List } from 'lucide-react';
 
+type ViewMode = 'day' | 'week';
+
 export default function JobsPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const [viewMode, setViewMode] = useState<ViewMode>('week');
+
+  // Calculate date range based on view mode
+  const dateParams = useMemo(() => {
+    if (viewMode === 'day') {
+      return { date: format(selectedDate, 'yyyy-MM-dd') };
+    }
+    // Week view - Monday to Sunday
+    const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
+    const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 1 });
+    return {
+      date_from: format(weekStart, 'yyyy-MM-dd'),
+      date_to: format(weekEnd, 'yyyy-MM-dd'),
+    };
+  }, [selectedDate, viewMode]);
 
   const { data: jobs, isLoading } = useQuery({
-    queryKey: staffQueryKeys.jobs({ date: format(selectedDate, 'yyyy-MM-dd') }),
-    queryFn: () => staffApi.getJobs({ date: format(selectedDate, 'yyyy-MM-dd') }),
+    queryKey: staffQueryKeys.jobs(dateParams),
+    queryFn: () => staffApi.getJobs(dateParams),
   });
 
   const groupedByStatus = {
@@ -26,9 +50,34 @@ export default function JobsPage() {
     completed: jobs?.filter((j) => j.status === 'completed') || [],
   };
 
-  const goToPreviousDay = () => setSelectedDate(subDays(selectedDate, 1));
-  const goToNextDay = () => setSelectedDate(addDays(selectedDate, 1));
+  // Navigation functions
+  const goToPrevious = () => {
+    if (viewMode === 'day') {
+      setSelectedDate(subDays(selectedDate, 1));
+    } else {
+      setSelectedDate(subWeeks(selectedDate, 1));
+    }
+  };
+
+  const goToNext = () => {
+    if (viewMode === 'day') {
+      setSelectedDate(addDays(selectedDate, 1));
+    } else {
+      setSelectedDate(addWeeks(selectedDate, 1));
+    }
+  };
+
   const goToToday = () => setSelectedDate(new Date());
+
+  // Format display text based on view mode
+  const getDateDisplayText = () => {
+    if (viewMode === 'day') {
+      return format(selectedDate, 'EEEE, dd/MM', { locale: vi });
+    }
+    const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
+    const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 1 });
+    return `${format(weekStart, 'dd/MM')} - ${format(weekEnd, 'dd/MM')}`;
+  };
 
   return (
     <div className="space-y-4">
@@ -36,7 +85,7 @@ export default function JobsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-xl font-bold">Công việc</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={goToPreviousDay}>
+          <Button variant="outline" size="icon" onClick={goToPrevious}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Button
@@ -44,22 +93,24 @@ export default function JobsPage() {
             className="min-w-[160px]"
             onClick={goToToday}
           >
-            {format(selectedDate, 'EEEE, dd/MM', { locale: vi })}
+            {getDateDisplayText()}
           </Button>
-          <Button variant="outline" size="icon" onClick={goToNextDay}>
+          <Button variant="outline" size="icon" onClick={goToNext}>
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button
-            variant={view === 'list' ? 'default' : 'outline'}
+            variant={viewMode === 'day' ? 'default' : 'outline'}
             size="icon"
-            onClick={() => setView('list')}
+            onClick={() => setViewMode('day')}
+            title="Xem theo ngày"
           >
             <List className="h-4 w-4" />
           </Button>
           <Button
-            variant={view === 'calendar' ? 'default' : 'outline'}
+            variant={viewMode === 'week' ? 'default' : 'outline'}
             size="icon"
-            onClick={() => setView('calendar')}
+            onClick={() => setViewMode('week')}
+            title="Xem theo tuần"
           >
             <CalendarDays className="h-4 w-4" />
           </Button>
@@ -91,7 +142,7 @@ export default function JobsPage() {
             <TabsContent value="pending" className="space-y-3 mt-4">
               {groupedByStatus.pending.length > 0 ? (
                 groupedByStatus.pending.map((job) => (
-                  <JobListItem key={job.id} job={job} />
+                  <JobListItem key={job.id} job={job} showDate={viewMode === 'week'} />
                 ))
               ) : (
                 <EmptyState message="Không có công việc chờ nhận" />
@@ -101,7 +152,7 @@ export default function JobsPage() {
             <TabsContent value="active" className="space-y-3 mt-4">
               {groupedByStatus.active.length > 0 ? (
                 groupedByStatus.active.map((job) => (
-                  <JobListItem key={job.id} job={job} />
+                  <JobListItem key={job.id} job={job} showDate={viewMode === 'week'} />
                 ))
               ) : (
                 <EmptyState message="Không có công việc đang thực hiện" />
@@ -111,7 +162,7 @@ export default function JobsPage() {
             <TabsContent value="completed" className="space-y-3 mt-4">
               {groupedByStatus.completed.length > 0 ? (
                 groupedByStatus.completed.map((job) => (
-                  <JobListItem key={job.id} job={job} />
+                  <JobListItem key={job.id} job={job} showDate={viewMode === 'week'} />
                 ))
               ) : (
                 <EmptyState message="Chưa có công việc hoàn thành" />

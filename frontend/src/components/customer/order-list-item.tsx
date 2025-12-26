@@ -12,7 +12,8 @@ interface OrderListItemProps {
 
 export function OrderListItem({ order }: OrderListItemProps) {
   const firstItem = order.items[0];
-  const remainingCount = order.items.length - 1;
+  const remainingCount = Math.max(0, (order.items?.length ?? 0) - 1);
+  const firstItemName = firstItem?.item_name ?? 'Đơn hàng';
 
   return (
     <Link
@@ -21,11 +22,11 @@ export function OrderListItem({ order }: OrderListItemProps) {
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
-          <span className="font-medium text-sm">#{order.id}</span>
+          <span className="font-medium text-sm">#{order.order_number || order.id}</span>
           <OrderStatusBadge status={order.status} />
         </div>
         <p className="text-sm truncate text-muted-foreground">
-          {firstItem?.item_name}
+          {firstItemName}
           {remainingCount > 0 && ` +${remainingCount} khác`}
         </p>
         <div className="flex items-center justify-between mt-2">

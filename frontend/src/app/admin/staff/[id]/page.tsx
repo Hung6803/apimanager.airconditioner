@@ -7,13 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2 } from 'lucide-react';
@@ -23,13 +16,19 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect } from 'react';
+import type { UpdateStaffInput } from '@/types/admin';
 
 const updateStaffSchema = z.object({
-  name: z.string().min(2, 'Họ tên phải có ít nhất 2 ký tự'),
+  username: z.string().min(3, 'Username phải có ít nhất 3 ký tự'),
+  password: z.string().optional(),
+  first_name: z.string().min(1, 'Vui lòng nhập họ'),
+  last_name: z.string().min(1, 'Vui lòng nhập tên'),
   phone: z.string().regex(/^0\d{9}$/, 'Số điện thoại không hợp lệ'),
-  skills: z.array(z.number()).min(1, 'Chọn ít nhất 1 kỹ năng'),
-  status: z.enum(['active', 'inactive']),
-  base_salary: z.number().min(0, 'Lương cơ bản không hợp lệ'),
+  email: z.string().email('Email không hợp lệ').or(z.literal('')).optional(),
+  employee_code: z.string().min(1, 'Vui lòng nhập mã nhân viên'),
+  skills: z.array(z.string()).min(1, 'Chọn ít nhất 1 kỹ năng'),
+  max_daily_jobs: z.number().min(1).max(10),
+  is_available: z.boolean(),
 });
 
 type UpdateStaffForm = z.infer<typeof updateStaffSchema>;
@@ -38,20 +37,18 @@ export default function EditStaffPage() {
   const params = useParams();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const staffId = Number(params.id);
+  const staffId = params.id as string;
 
-  const { data: staffData, isLoading: staffLoading } = useQuery({
-    queryKey: adminQueryKeys.staff({ id: staffId }),
-    queryFn: () => adminApi.getStaff({ id: staffId }),
-    enabled: !!staffId,
+  // Fetch staff detail
+  const { data: staff, isLoading: staffLoading } = useQuery({
+    queryKey: adminQueryKeys.staffDetail(staffId),
+    queryFn: () => adminApi.getStaffDetail(staffId),
   });
 
-  const { data: servicesData } = useQuery({
-    queryKey: adminQueryKeys.services(),
-    queryFn: adminApi.getServices,
+  const { data: skillsData } = useQuery({
+    queryKey: adminQueryKeys.skills(),
+    queryFn: adminApi.getSkills,
   });
-
-  const staff = staffData?.items?.[0];
 
   const {
     register,
@@ -63,9 +60,16 @@ export default function EditStaffPage() {
   } = useForm<UpdateStaffForm>({
     resolver: zodResolver(updateStaffSchema),
     defaultValues: {
-      status: 'active',
+      username: '',
+      password: '',
+      first_name: '',
+      last_name: '',
+      phone: '',
+      email: '',
+      employee_code: '',
       skills: [],
-      base_salary: 0,
+      max_daily_jobs: 4,
+      is_available: true,
     },
   });
 
@@ -73,39 +77,63 @@ export default function EditStaffPage() {
   useEffect(() => {
     if (staff) {
       reset({
-        name: staff.name,
-        phone: staff.phone,
-        skills: staff.skills.map((s) => s.id),
-        status: staff.status as 'active' | 'inactive',
-        base_salary: staff.base_salary,
+        username: staff.username,
+        password: '', // Don't populate password
+        first_name: staff.first_name,
+        last_name: staff.last_name,
+        phone: staff.phone || '',
+        email: staff.email || '',
+        employee_code: staff.employee_code,
+        skills: staff.skills,
+        max_daily_jobs: staff.max_daily_jobs,
+        is_available: staff.is_available,
       });
     }
   }, [staff, reset]);
 
   const selectedSkills = watch('skills');
-  const status = watch('status');
+  const isAvailable = watch('is_available');
 
   const updateMutation = useMutation({
-    mutationFn: (data: UpdateStaffForm) => adminApi.updateStaff(staffId, data),
+    mutationFn: (data: UpdateStaffInput) => adminApi.updateStaff(staffId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminQueryKeys.staff() });
+      // Use partial key to match all staff queries regardless of filter params
+      queryClient.invalidateQueries({ queryKey: ['admin', 'staff'] });
       toast.success('Cập nhật nhân viên thành công');
       router.push('/admin/staff');
     },
-    onError: () => {
-      toast.error('Không thể cập nhật nhân viên');
+    onError: (error: Error & { response?: { data?: { error?: string } } }) => {
+      const message = error.response?.data?.error || 'Không thể cập nhật nhân viên';
+      toast.error(message);
     },
   });
 
   const onSubmit = (data: UpdateStaffForm) => {
-    updateMutation.mutate(data);
+    // Only include password if it was changed
+    const payload: UpdateStaffInput = {
+      username: data.username,
+      first_name: data.first_name,
+      last_name: data.last_name,
+      phone: data.phone,
+      email: data.email || undefined,
+      employee_code: data.employee_code,
+      skills: data.skills,
+      max_daily_jobs: data.max_daily_jobs,
+      is_available: data.is_available,
+    };
+
+    if (data.password && data.password.length >= 6) {
+      payload.password = data.password;
+    }
+
+    updateMutation.mutate(payload);
   };
 
-  const toggleSkill = (serviceId: number) => {
+  const toggleSkill = (skillName: string) => {
     const current = selectedSkills || [];
-    const newSkills = current.includes(serviceId)
-      ? current.filter((id) => id !== serviceId)
-      : [...current, serviceId];
+    const newSkills = current.includes(skillName)
+      ? current.filter((name) => name !== skillName)
+      : [...current, skillName];
     setValue('skills', newSkills, { shouldValidate: true });
   };
 
@@ -114,8 +142,8 @@ export default function EditStaffPage() {
       <div className="space-y-6">
         <Skeleton className="h-10 w-48" />
         <div className="grid gap-6 md:grid-cols-2">
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
+          <Skeleton className="h-96" />
+          <Skeleton className="h-96" />
         </div>
       </div>
     );
@@ -146,44 +174,109 @@ export default function EditStaffPage() {
         <div>
           <h1 className="text-2xl font-bold">Chỉnh sửa nhân viên</h1>
           <p className="text-muted-foreground">
-            @{staff.username} - {staff.name}
+            @{staff.username} - {staff.first_name} {staff.last_name}
           </p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="grid gap-6 md:grid-cols-2">
-          {/* Personal Info */}
+          {/* Account Info */}
           <Card>
             <CardHeader>
-              <CardTitle>Thông tin cá nhân</CardTitle>
+              <CardTitle>Thông tin tài khoản</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
                 <Input
                   id="username"
-                  value={staff.username}
-                  disabled
-                  className="bg-muted"
+                  placeholder="Nhập username"
+                  {...register('username')}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Username không thể thay đổi
-                </p>
+                {errors.username && (
+                  <p className="text-sm text-destructive">
+                    {errors.username.message}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="name">Họ và tên</Label>
+                <Label htmlFor="password">Mật khẩu mới (để trống nếu không đổi)</Label>
                 <Input
-                  id="name"
-                  placeholder="Nhập họ và tên"
-                  {...register('name')}
+                  id="password"
+                  type="password"
+                  placeholder="Nhập mật khẩu mới"
+                  {...register('password')}
                 />
-                {errors.name && (
+                {errors.password && (
                   <p className="text-sm text-destructive">
-                    {errors.name.message}
+                    {errors.password.message}
                   </p>
                 )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="employee_code">Mã nhân viên</Label>
+                <Input
+                  id="employee_code"
+                  placeholder="VD: NV001"
+                  {...register('employee_code')}
+                />
+                {errors.employee_code && (
+                  <p className="text-sm text-destructive">
+                    {errors.employee_code.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center space-x-2 p-2 border rounded-md">
+                <Checkbox
+                  id="is_available"
+                  checked={isAvailable}
+                  onCheckedChange={(checked: boolean) => setValue('is_available', checked)}
+                />
+                <Label htmlFor="is_available" className="font-normal cursor-pointer">
+                  {isAvailable ? 'Sẵn sàng nhận việc' : 'Không khả dụng'}
+                </Label>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Personal Info */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Thông tin cá nhân</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="first_name">Họ</Label>
+                  <Input
+                    id="first_name"
+                    placeholder="Nguyễn"
+                    {...register('first_name')}
+                  />
+                  {errors.first_name && (
+                    <p className="text-sm text-destructive">
+                      {errors.first_name.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="last_name">Tên</Label>
+                  <Input
+                    id="last_name"
+                    placeholder="Văn A"
+                    {...register('last_name')}
+                  />
+                  {errors.last_name && (
+                    <p className="text-sm text-destructive">
+                      {errors.last_name.message}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -199,79 +292,107 @@ export default function EditStaffPage() {
                   </p>
                 )}
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Work Info */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Thông tin công việc</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="status">Trạng thái</Label>
-                <Select
-                  value={status}
-                  onValueChange={(value: 'active' | 'inactive') =>
-                    setValue('status', value)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Đang làm việc</SelectItem>
-                    <SelectItem value="inactive">Nghỉ việc</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
 
               <div className="space-y-2">
-                <Label htmlFor="base_salary">Lương cơ bản (VND)</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
-                  id="base_salary"
-                  type="number"
-                  placeholder="0"
-                  {...register('base_salary', { valueAsNumber: true })}
+                  id="email"
+                  type="email"
+                  placeholder="email@example.com"
+                  {...register('email')}
                 />
-                {errors.base_salary && (
+                {errors.email && (
                   <p className="text-sm text-destructive">
-                    {errors.base_salary.message}
+                    {errors.email.message}
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <Label>Kỹ năng (Dịch vụ có thể thực hiện)</Label>
-                {errors.skills && (
+                <Label htmlFor="max_daily_jobs">Số công việc tối đa/ngày</Label>
+                <Input
+                  id="max_daily_jobs"
+                  type="number"
+                  min={1}
+                  max={10}
+                  {...register('max_daily_jobs', { valueAsNumber: true })}
+                />
+                {errors.max_daily_jobs && (
                   <p className="text-sm text-destructive">
-                    {errors.skills.message}
+                    {errors.max_daily_jobs.message}
                   </p>
                 )}
-                <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto border rounded-md p-3">
-                  {servicesData?.map((service) => (
-                    <div
-                      key={service.id}
-                      className="flex items-center space-x-2"
-                    >
-                      <Checkbox
-                        id={`skill-${service.id}`}
-                        checked={selectedSkills?.includes(service.id)}
-                        onCheckedChange={() => toggleSkill(service.id)}
-                      />
-                      <Label
-                        htmlFor={`skill-${service.id}`}
-                        className="font-normal cursor-pointer"
-                      >
-                        {service.name}
-                      </Label>
-                    </div>
-                  ))}
-                </div>
               </div>
             </CardContent>
           </Card>
         </div>
+
+        {/* Skills */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Kỹ năng</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {errors.skills && (
+              <p className="text-sm text-destructive mb-2">
+                {errors.skills.message}
+              </p>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {!skillsData || skillsData.length === 0 ? (
+                <p className="text-sm text-muted-foreground col-span-full py-4">
+                  Chưa có kỹ năng nào. Vui lòng{' '}
+                  <Link href="/admin/skills" className="text-primary underline">
+                    thêm kỹ năng
+                  </Link>{' '}
+                  trước.
+                </p>
+              ) : (
+                skillsData.map((skill) => (
+                  <div
+                    key={skill.id}
+                    className="flex items-center space-x-2 p-2 border rounded-md hover:bg-muted/50"
+                  >
+                    <Checkbox
+                      id={`skill-${skill.id}`}
+                      checked={selectedSkills?.includes(skill.name)}
+                      onCheckedChange={() => toggleSkill(skill.name)}
+                    />
+                    <Label
+                      htmlFor={`skill-${skill.id}`}
+                      className="font-normal cursor-pointer flex-1"
+                    >
+                      {skill.name}
+                    </Label>
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Statistics (Read-only) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Thống kê</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-2xl font-bold">{staff.jobs_today}</p>
+                <p className="text-sm text-muted-foreground">Việc hôm nay</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{staff.jobs_completed}</p>
+                <p className="text-sm text-muted-foreground">Đã hoàn thành</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{staff.jobs_total}</p>
+                <p className="text-sm text-muted-foreground">Tổng công việc</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Actions */}
         <div className="flex justify-end gap-4">

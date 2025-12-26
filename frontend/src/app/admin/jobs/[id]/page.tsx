@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi, adminQueryKeys } from '@/lib/api/admin';
 import { AdminJobStatusBadge } from '@/components/admin/job-status-badge';
@@ -27,7 +27,6 @@ import type { AdminJobStatus } from '@/types/admin';
 
 export default function JobDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const jobId = Number(params.id);
 
@@ -94,7 +93,7 @@ export default function JobDetailPage() {
         </Link>
         <div className="flex-1">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold">Công việc #{job.id}</h1>
+            <h1 className="text-2xl font-bold">Công việc #{job.order_number}</h1>
             <AdminJobStatusBadge status={job.status as AdminJobStatus} />
           </div>
           <p className="text-muted-foreground">{job.service_name}</p>
@@ -163,7 +162,7 @@ export default function JobDetailPage() {
               <Separator />
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Đơn hàng</span>
-                <span>#{job.order_id}</span>
+                <span>#{job.order_number}</span>
               </div>
               {job.total && (
                 <div className="flex justify-between">

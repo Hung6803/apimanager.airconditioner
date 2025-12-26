@@ -47,7 +47,7 @@ export function OrdersTable({ orders }: OrdersTableProps) {
         <TableBody>
           {orders.map((order) => (
             <TableRow key={order.id}>
-              <TableCell className="font-medium">#{order.id}</TableCell>
+              <TableCell className="font-medium">#{order.order_number}</TableCell>
               <TableCell>{order.customer_name}</TableCell>
               <TableCell>{order.service_name}</TableCell>
               <TableCell>{formatDate(order.completed_at)}</TableCell>

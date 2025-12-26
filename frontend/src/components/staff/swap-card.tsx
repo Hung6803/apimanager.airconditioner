@@ -24,7 +24,7 @@ export function SwapCard({ swap, onAccept, onReject }: SwapCardProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium">#{swap.job_id}</span>
+              <span className="font-medium">#{swap.order_number}</span>
             </div>
             <Badge
               variant="secondary"
@@ -34,7 +34,7 @@ export function SwapCard({ swap, onAccept, onReject }: SwapCardProps) {
             </Badge>
           </div>
 
-          <p className="text-sm">{swap.job_service}</p>
+          <p className="text-sm font-medium">{swap.job_service}</p>
 
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Calendar className="h-4 w-4" />

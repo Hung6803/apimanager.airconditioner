@@ -49,11 +49,11 @@ export default function CustomerLoginPage() {
   useEffect(() => {
     if (cooldown <= 0) return;
 
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
       setCooldown((prev) => prev - 1);
     }, 1000);
 
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   }, [cooldown]);
 
   // Phone form
@@ -195,7 +195,10 @@ export default function CustomerLoginPage() {
                             onChange={(e) => {
                               // Only allow digits
                               const value = e.target.value.replace(/\D/g, '');
-                              field.onChange(value);
+                              otpForm.setValue('code', value, {
+                                shouldValidate: true,
+                                shouldDirty: true,
+                              });
                             }}
                           />
                         </div>

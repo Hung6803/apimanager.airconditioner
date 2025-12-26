@@ -9,6 +9,7 @@ from django.db.models import Sum, F, Q, Exists, OuterRef
 from django.core.cache import cache
 from django.http import JsonResponse
 from datetime import date
+from decimal import Decimal
 from functools import wraps
 from apps.users.models import User, UserRole, StaffProfile
 from apps.orders.models import Order, OrderStatus
@@ -22,6 +23,7 @@ from ..schemas.admin_schemas import (
     AdminOrderSchema,
     LeaveReviewSchema,
     LeaveAdminSchema,
+    LeaveCountsSchema,
     StaffCreateSchema,
     StaffListSchema,
     FinancialSummarySchema,
@@ -84,7 +86,7 @@ def rate_limit(max_requests=60, window=60):
 def get_staff_suggestions(
     request,
     target_date: date,
-    service_types: str,
+    service_types: str,  # Kept for backward compatibility, actually skill names
     district: str,
 ):
     """
@@ -92,12 +94,12 @@ def get_staff_suggestions(
 
     Args:
         target_date: Date of the job
-        service_types: Comma-separated list of required skills
+        service_types: Comma-separated list of skill names
         district: Customer district
     """
-    types_list = [t.strip() for t in service_types.split(",") if t.strip()]
+    skill_names = [t.strip() for t in service_types.split(",") if t.strip()]
     suggestions = SchedulingService.get_staff_suggestions(
-        target_date, types_list, district
+        target_date, skill_names, district
     )
     return [
         {
@@ -139,19 +141,22 @@ def list_jobs(
 
 @router.post("/jobs", response={201: dict, 400: ErrorSchema})
 def create_job(request, payload: JobCreateSchema):
-    """Create job from order."""
+    """Create job from order with mandatory staff assignment."""
     order = get_object_or_404(Order, id=payload.order_id)
+    staff = get_object_or_404(User, id=payload.assigned_staff_id, role=UserRole.STAFF)
     job = Job.objects.create(
         order=order,
         scheduled_date=payload.scheduled_date,
         scheduled_time=payload.scheduled_time,
         estimated_duration_mins=payload.estimated_duration_mins,
         base_payment=payload.base_payment,
+        assigned_staff=staff,
+        status=JobStatus.ASSIGNED,
     )
     order.status = OrderStatus.SCHEDULED
     order.scheduled_date = payload.scheduled_date
     order.save()
-    return 201, {"id": str(job.id), "message": "Job created"}
+    return 201, {"id": str(job.id), "message": f"Job created and assigned to {staff.get_full_name() or staff.username}"}
 
 
 @router.post("/jobs/{job_id}/assign", response={200: MessageSchema, 400: ErrorSchema})
@@ -167,19 +172,27 @@ def assign_job(request, job_id: str, payload: JobAssignSchema):
 
 @router.get("/jobs/{job_id}/suggestions", response=list[StaffSuggestionSchema])
 def get_job_suggestions(request, job_id: str):
-    """Get staff suggestions for an existing job."""
+    """Get staff suggestions for an existing job based on service skills."""
     job = get_object_or_404(
-        Job.objects.select_related("order").prefetch_related("order__items__service"),
+        Job.objects.select_related("order").prefetch_related(
+            "order__items__service__skills"
+        ),
         id=job_id,
     )
-    service_types = [
-        item.service.service_type
-        for item in job.order.items.all()
-        if item.service
-    ]
+    # Extract skill names from Service.skills M2M relationship
+    required_skills = []
+    for item in job.order.items.all():
+        if item.service:
+            skill_names = list(
+                item.service.skills.filter(is_active=True).values_list("name", flat=True)
+            )
+            required_skills.extend(skill_names)
+    # Remove duplicates
+    required_skills = list(set(required_skills))
+
     suggestions = SchedulingService.get_staff_suggestions(
         target_date=job.scheduled_date,
-        service_types=service_types,
+        required_skills=required_skills,
         district=job.order.district,
     )
     return [
@@ -262,6 +275,19 @@ def auto_assign_jobs(request, date_from: date, date_to: date):
 
 
 # === Leave Management ===
+@router.get("/leave-requests/counts", response=LeaveCountsSchema)
+def get_leave_counts(request):
+    """Get leave request counts by status."""
+    from django.db.models import Count, Q
+    counts = LeaveRequest.objects.aggregate(
+        pending=Count("id", filter=Q(status=LeaveRequestStatus.PENDING)),
+        approved=Count("id", filter=Q(status=LeaveRequestStatus.APPROVED)),
+        rejected=Count("id", filter=Q(status=LeaveRequestStatus.REJECTED)),
+        total=Count("id"),
+    )
+    return counts
+
+
 @router.get("/leave-requests", response=list[LeaveAdminSchema])
 @paginate
 def list_leave_requests(request, status: str = None):
@@ -307,7 +333,7 @@ def list_staff(request, available_only: bool = False):
             Case(
                 When(
                     assigned_jobs__scheduled_date=today,
-                    assigned_jobs__status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+                    assigned_jobs__status__in=[JobStatus.PENDING, JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
                     assigned_jobs__is_active=True,
                     then=1
                 ),
@@ -364,33 +390,76 @@ def create_staff(request, payload: StaffCreateSchema):
 @router.get("/finance/summary", response=FinancialSummarySchema)
 def get_financial_summary(request, year: int, month: int):
     """Get monthly financial summary."""
-    orders = Order.objects.filter(
-        created_at__year=year,
-        created_at__month=month,
+    from django.db.models import Count
+    from django.db.models.functions import TruncDate
+    from collections import defaultdict
+    import calendar
+
+    # Get completed orders for this month
+    completed_orders = Order.objects.filter(
+        status=OrderStatus.COMPLETED,
         is_active=True,
-    )
-    jobs = Job.objects.filter(
+    ).filter(
+        jobs__completed_at__year=year,
+        jobs__completed_at__month=month,
+        jobs__status=JobStatus.COMPLETED,
+    ).distinct()
+
+    # Calculate totals
+    total_revenue = completed_orders.aggregate(total=Sum("total"))["total"] or Decimal('0')
+    completed_count = completed_orders.count()
+    avg_order_value = total_revenue / completed_count if completed_count > 0 else Decimal('0')
+
+    # Revenue by service
+    revenue_by_service = []
+    service_revenue = defaultdict(Decimal)
+    for order in completed_orders.prefetch_related("items__service", "items__product"):
+        for item in order.items.all():
+            service_name = item.service.name if item.service else (
+                item.product.name if item.product else "Khác"
+            )
+            service_revenue[service_name] += item.total_price
+
+    for service_name, revenue in sorted(service_revenue.items(), key=lambda x: x[1], reverse=True):
+        revenue_by_service.append({"service_name": service_name, "revenue": revenue})
+
+    top_service = revenue_by_service[0]["service_name"] if revenue_by_service else None
+
+    # Daily stats
+    daily_stats = []
+    num_days = calendar.monthrange(year, month)[1]
+    jobs_by_date = Job.objects.filter(
         completed_at__year=year,
         completed_at__month=month,
         status=JobStatus.COMPLETED,
+    ).annotate(date=TruncDate("completed_at")).values("date").annotate(
+        count=Count("id")
     )
+    jobs_map = {j["date"]: j["count"] for j in jobs_by_date}
 
-    revenue = orders.filter(payment_status="paid").aggregate(
-        total=Sum("total")
-    )["total"] or 0
+    orders_by_date = completed_orders.annotate(
+        date=TruncDate("jobs__completed_at")
+    ).values("date").annotate(
+        revenue=Sum("total")
+    )
+    revenue_map = {o["date"]: o["revenue"] for o in orders_by_date if o["date"]}
 
-    staff_payments = jobs.aggregate(
-        total=Sum(F("base_payment") + F("bonus_payment"))
-    )["total"] or 0
+    for day in range(1, num_days + 1):
+        from datetime import date as date_type
+        d = date_type(year, month, day)
+        daily_stats.append({
+            "date": d.isoformat(),
+            "revenue": revenue_map.get(d, Decimal('0')),
+            "orders": jobs_map.get(d, 0),
+        })
 
     return {
-        "period": f"{year}-{month:02d}",
-        "total_revenue": revenue,
-        "total_staff_payments": staff_payments,
-        "orders_completed": orders.filter(status=OrderStatus.COMPLETED).count(),
-        "orders_pending": orders.filter(
-            status__in=[OrderStatus.PENDING, OrderStatus.CONFIRMED]
-        ).count(),
+        "total_revenue": total_revenue,
+        "completed_orders": completed_count,
+        "average_order_value": avg_order_value,
+        "top_service": top_service,
+        "revenue_by_service": revenue_by_service,
+        "daily_stats": daily_stats,
     }
 
 
@@ -398,7 +467,13 @@ def get_financial_summary(request, year: int, month: int):
 @paginate
 def list_orders_finance(request, year: int, month: int, payment_status: str = None):
     """List orders for financial review."""
-    qs = Order.objects.filter(created_at__year=year, created_at__month=month)
+    qs = Order.objects.filter(
+        created_at__year=year,
+        created_at__month=month,
+        is_active=True,
+    ).select_related("customer").prefetch_related(
+        "items__service", "items__product", "jobs"
+    )
     if payment_status:
         qs = qs.filter(payment_status=payment_status)
     return qs
@@ -413,7 +488,7 @@ def list_services(request):
 
 @router.post("/services", response={201: ServiceSchema, 400: ErrorSchema})
 def create_service(request, payload: ServiceCreateSchema):
-    """Create a new service."""
+    """Create a new service with skills."""
     if Service.objects.filter(name=payload.name, is_active=True).exists():
         return 400, {"error": "Service with this name already exists"}
     service = Service.objects.create(
@@ -423,6 +498,10 @@ def create_service(request, payload: ServiceCreateSchema):
         base_price=payload.base_price,
         estimated_duration_mins=payload.estimated_duration_mins,
     )
+    # Add skills if provided
+    if payload.skill_ids:
+        skills = Skill.objects.filter(id__in=payload.skill_ids, is_active=True)
+        service.skills.set(skills)
     return 201, service
 
 
@@ -435,9 +514,18 @@ def get_service(request, service_id: str):
 
 @router.patch("/services/{service_id}", response={200: ServiceSchema, 400: ErrorSchema})
 def update_service(request, service_id: str, payload: ServiceUpdateSchema):
-    """Update a service."""
+    """Update a service with skills."""
     service = get_object_or_404(Service, id=service_id, is_active=True)
-    for field, value in payload.dict(exclude_unset=True).items():
+    update_data = payload.dict(exclude_unset=True)
+
+    # Handle skill_ids separately (M2M relationship)
+    skill_ids = update_data.pop("skill_ids", None)
+    if skill_ids is not None:
+        skills = Skill.objects.filter(id__in=skill_ids, is_active=True)
+        service.skills.set(skills)
+
+    # Update other fields
+    for field, value in update_data.items():
         if value is not None:
             setattr(service, field, value)
     service.save()
@@ -686,7 +774,7 @@ def delete_staff(request, staff_id: str):
     # Check for active jobs
     active_jobs = Job.objects.filter(
         assigned_staff=staff,
-        status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+        status__in=[JobStatus.PENDING, JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
         is_active=True
     ).count()
 

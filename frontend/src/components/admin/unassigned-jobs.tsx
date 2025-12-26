@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { AdminJob } from '@/types/admin';
-import { Clock, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 
 interface UnassignedJobsProps {
   jobs?: AdminJob[];
@@ -52,7 +52,7 @@ export function UnassignedJobs({
             )}
           >
             <div className="flex items-center justify-between mb-1">
-              <span className="font-medium">#{job.id}</span>
+              <span className="font-medium">#{job.order_number}</span>
               <Badge variant="outline" className="text-xs">
                 {job.scheduled_time_slot}
               </Badge>

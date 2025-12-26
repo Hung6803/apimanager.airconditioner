@@ -11,9 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { cn } from '@/lib/utils';
 import type { AdminStaff } from '@/types/admin';
-import { STAFF_STATUS_LABELS, STAFF_STATUS_COLORS } from '@/types/admin';
 import { Edit, MoreHorizontal } from 'lucide-react';
 import {
   DropdownMenu,
@@ -24,8 +22,8 @@ import {
 
 interface StaffTableProps {
   staff: AdminStaff[];
-  onEdit?: (id: number) => void;
-  onDelete?: (id: number) => void;
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string) => void;
   isDeleting?: boolean;
 }
 
@@ -43,10 +41,11 @@ export function StaffTable({ staff, onEdit, onDelete, isDeleting }: StaffTablePr
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Tên</TableHead>
-            <TableHead>Điện thoại</TableHead>
+            <TableHead>Nhân viên</TableHead>
+            <TableHead>Mã NV</TableHead>
             <TableHead>Kỹ năng</TableHead>
             <TableHead>Trạng thái</TableHead>
+            <TableHead>Công việc hôm nay</TableHead>
             <TableHead className="w-[50px]"></TableHead>
           </TableRow>
         </TableHeader>
@@ -55,16 +54,18 @@ export function StaffTable({ staff, onEdit, onDelete, isDeleting }: StaffTablePr
             <TableRow key={member.id}>
               <TableCell>
                 <div>
-                  <p className="font-medium">{member.name}</p>
+                  <p className="font-medium">{member.full_name}</p>
                   <p className="text-sm text-muted-foreground">@{member.username}</p>
                 </div>
               </TableCell>
-              <TableCell>{member.phone}</TableCell>
+              <TableCell>
+                <span className="font-mono text-sm">{member.employee_code}</span>
+              </TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
-                  {member.skills.slice(0, 2).map((skill) => (
-                    <Badge key={skill.id} variant="outline" className="text-xs">
-                      {skill.name}
+                  {member.skills.slice(0, 2).map((skill, index) => (
+                    <Badge key={index} variant="outline" className="text-xs">
+                      {skill}
                     </Badge>
                   ))}
                   {member.skills.length > 2 && (
@@ -77,10 +78,13 @@ export function StaffTable({ staff, onEdit, onDelete, isDeleting }: StaffTablePr
               <TableCell>
                 <Badge
                   variant="secondary"
-                  className={cn(STAFF_STATUS_COLORS[member.status])}
+                  className={member.is_available ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}
                 >
-                  {STAFF_STATUS_LABELS[member.status]}
+                  {member.is_available ? 'Sẵn sàng' : 'Không khả dụng'}
                 </Badge>
+              </TableCell>
+              <TableCell>
+                <span className="font-medium">{member.jobs_today}</span>
               </TableCell>
               <TableCell>
                 <DropdownMenu>

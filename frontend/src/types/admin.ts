@@ -55,18 +55,41 @@ export interface CreateStaffInput {
 }
 
 export interface UpdateStaffInput {
-  name?: string;
+  username?: string;
+  password?: string;
+  first_name?: string;
+  last_name?: string;
   phone?: string;
   email?: string;
+  employee_code?: string;
   skills?: string[];
-  status?: 'active' | 'inactive';
-  base_salary?: number;
+  max_daily_jobs?: number;
+  is_available?: boolean;
+}
+
+// Detailed staff info for edit page
+export interface AdminStaffDetail {
+  id: string;
+  username: string;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email: string;
+  employee_code: string;
+  skills: string[];
+  is_available: boolean;
+  max_daily_jobs: number;
+  jobs_total: number;
+  jobs_completed: number;
+  jobs_today: number;
+  created_at: string;
 }
 
 // Job types for admin
 export interface AdminJob {
   id: number;
   order_id: number;
+  order_number: string;  // Order number for display (e.g., #ORD-679B53D3)
   status: AdminJobStatus;
   service_name: string;
   customer_name: string;
@@ -191,6 +214,7 @@ export interface DailyStats {
 
 export interface FinanceOrder {
   id: number;
+  order_number: string;
   customer_name: string;
   service_name: string;
   total: number;

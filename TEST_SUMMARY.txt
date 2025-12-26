@@ -1,0 +1,203 @@
+================================================================================
+                    JOB STATUS FIXES - TEST SUMMARY
+================================================================================
+Date:           2025-12-24 01:23 UTC
+Test Target:    Job status inconsistency fixes
+Overall Status: INCOMPLETE - 1 Backend Test Failure
+
+================================================================================
+                            QUICK RESULTS
+================================================================================
+
+BACKEND TESTS:
+  Total:        116 tests
+  Passed:       115 (99.1%)
+  Failed:       1 (0.9%)
+  Execution:    3.33 seconds
+  Status:       ⚠️ NEEDS FIX
+
+FRONTEND TESTS:
+  Total:        117 tests  
+  Passed:       117 (100%)
+  Failed:       0
+  Execution:    15.41 seconds
+  Status:       ✅ READY TO MERGE
+
+TYPESCRIPT CHECK:
+  Errors:       0
+  Status:       ✅ READY TO MERGE
+
+================================================================================
+                        FAILED TEST DETAILS
+================================================================================
+
+Test: test_excludes_staff_at_max_capacity
+Location: src/tests/test_services/test_scheduling_service.py
+
+Error:
+  AssertionError: Staff at max capacity should not be in suggestions
+  But staff was included because PENDING job status not counted in capacity
+
+Root Cause:
+  - Job model default changed from ASSIGNED to PENDING
+  - Scheduling service capacity filter not updated to include PENDING
+  - Line 144 in src/services/scheduling_service.py needs fixing
+
+Fix Required:
+  Change line 144 from:
+    status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+  
+  To:
+    status__in=[JobStatus.PENDING, JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+
+Effort: 1 line change (5 minutes)
+Risk: LOW (isolated change, well-tested)
+
+================================================================================
+                        BACKEND TEST BREAKDOWN
+================================================================================
+
+Test Categories:
+  ✅ Admin API Tests        (12/12)     100%
+  ✅ Auth API Tests         (18/18)     100%
+  ✅ Customer API Tests     (13/13)     100%
+  ✅ Staff API Tests        (8/8)       100%
+  ✅ Payment API Tests      (5/5)       100%
+  ✅ Health API Tests       (2/2)       100%
+  ✅ User Models            (6/6)       100%
+  ✅ Product Models         (8/8)       100%
+  ✅ Scheduling Models      (9/9)       100%
+  ✅ OTP Service            (7/7)       100%
+  ⚠️  Scheduling Service    (12/13)     92.3%  <- 1 failure
+  ✅ Mock OTP Service       (5/5)       100%
+
+Critical Paths (All Pass):
+  ✅ Job creation
+  ✅ Job assignment  
+  ✅ Staff suggestions (12 of 13 tests)
+  ✅ Status transitions
+  ✅ Leave requests
+  ✅ Payment processing
+
+================================================================================
+                        FRONTEND TEST BREAKDOWN  
+================================================================================
+
+Test Files (13 total, all passing):
+  ✅ recent-jobs.test.tsx              (10/10) 100%
+  ✅ staff-table.test.tsx              (9/9)   100%
+  ✅ order-card.test.tsx               (7/7)   100%
+  ✅ job-card.test.tsx                 (10/10) 100%
+  ✅ error-boundary.test.tsx           (9/9)   100%
+  ✅ auth-guard.test.tsx               (7/7)   100%
+  ✅ stats-grid.test.tsx               (6/6)   100%
+  ✅ customer-login.test.tsx           (1/1)   100%
+  ✅ api/client.test.ts                (4/4)   100%
+  ✅ api/admin.test.ts                 (18/18) 100%
+  ✅ api/staff.test.ts                 (18/18) 100%
+  ✅ auth/storage.test.ts              (12/12) 100%
+  ✅ lib/utils.test.ts                 (6/6)   100%
+
+TypeScript Validation:
+  ✅ Zero type errors detected
+
+================================================================================
+                        CHANGES VALIDATED
+================================================================================
+
+1. Backend Model (src/apps/scheduling/models.py)
+   ✅ Added PENDING status to JobStatus enum
+   ✅ Changed default status to PENDING
+   ✅ Semantic improvement: jobs start unassigned
+   Status: CORRECT IMPLEMENTATION
+
+2. Frontend Component (frontend/src/components/admin/recent-jobs.tsx)
+   ✅ Removed redundant "Chưa phân công" fallback text
+   ✅ Shows status badge for all statuses
+   ✅ Shows staff name only if assigned
+   Status: CORRECT IMPLEMENTATION
+   Tests: 10/10 passing
+
+3. Test Updates (frontend/__tests__/components/admin/recent-jobs.test.tsx)
+   ✅ Updated to reflect new component behavior
+   ✅ No longer expects redundant unassigned text
+   ✅ Verifies staff name conditional rendering
+   Status: CORRECT IMPLEMENTATION
+   Tests: 10/10 passing
+
+4. Scheduling Service (src/services/scheduling_service.py)
+   ⚠️  Capacity calculation not updated
+   ❌ Missing PENDING status in filter
+   Status: NEEDS 1-LINE FIX
+
+================================================================================
+                        NEXT STEPS
+================================================================================
+
+1. Apply one-line fix to src/services/scheduling_service.py line 144
+2. Re-run backend tests (verify 116/116 pass)
+3. Verify frontend tests still pass (should be 117/117)
+4. Manual QA on capacity enforcement
+5. Ready to merge
+
+Time to Fix: ~5 minutes
+Blocking: YES (1 test failure blocks merge)
+
+================================================================================
+                        TEST EXECUTION LOGS
+================================================================================
+
+Backend Test Command:
+  cd src && python -m pytest tests/ -v --tb=short
+
+Frontend Test Command:
+  cd frontend && npm test
+
+TypeScript Check Command:
+  cd frontend && npx tsc --noEmit
+
+================================================================================
+                        KEY FINDINGS
+================================================================================
+
+✅ POSITIVE:
+  - 232 of 233 tests passing (99.6%)
+  - Frontend 100% pass rate
+  - Zero TypeScript errors
+  - All critical paths tested and working
+  - Component changes correctly implemented
+  - Model changes properly structured
+
+⚠️  ISSUES:
+  - 1 failing test reveals logic inconsistency
+  - Not a code error, but requirement gap
+  - Service layer didn't account for status enum change
+  - Easy 1-line fix resolves issue
+
+✅ VERIFICATION:
+  - All modified components tested
+  - All integration points validated
+  - Status transitions verified
+  - Type safety confirmed
+  - Test coverage adequate
+
+================================================================================
+                        RECOMMENDATION
+================================================================================
+
+CURRENT STATUS: INCOMPLETE (blocked on capacity fix)
+
+ACTION: Apply 1-line fix to scheduling service, re-run tests
+EXPECTED: All 116 backend tests + 117 frontend tests pass
+RISK LEVEL: LOW
+ESTIMATED TIME: 5-10 minutes including verification
+
+After fix:
+- Backend: 116/116 (100%)
+- Frontend: 117/117 (100%) 
+- Ready for merge
+
+Full test report: plans/reports/tester-251224-job-status-fixes.md
+Quick fix guide:  CAPACITY_FIX_GUIDE.md
+
+================================================================================

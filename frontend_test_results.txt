@@ -1,0 +1,35 @@
+
+> frontend@0.1.0 test
+> vitest
+
+
+[1m[46m RUN [49m[22m [36mv4.0.16 [39m[90mD:/Project/SourceCode/apimanager.airconditioner/frontend[39m
+
+ [32m✓[39m __tests__/lib/utils.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 82[2mms[22m[39m
+ [32m✓[39m __tests__/lib/api/admin.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 92[2mms[22m[39m
+ [32m✓[39m __tests__/lib/api/staff.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 101[2mms[22m[39m
+ [32m✓[39m __tests__/components/admin/stats-grid.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 610[2mms[22m[39m
+ [32m✓[39m __tests__/components/customer/order-card.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 1114[2mms[22m[39m
+     [33m[2m✓[22m[39m renders order ID [33m 329[2mms[22m[39m
+     [33m[2m✓[22m[39m links to order detail page [33m 645[2mms[22m[39m
+ [32m✓[39m __tests__/components/auth/auth-guard.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 379[2mms[22m[39m
+ [32m✓[39m __tests__/components/admin/recent-jobs.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1262[2mms[22m[39m
+     [33m[2m✓[22m[39m links to job detail pages [33m 723[2mms[22m[39m
+ [32m✓[39m __tests__/components/staff/job-card.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1548[2mms[22m[39m
+     [33m[2m✓[22m[39m renders job ID [33m 426[2mms[22m[39m
+     [33m[2m✓[22m[39m links to job detail page [33m 702[2mms[22m[39m
+ [32m✓[39m __tests__/components/shared/error-boundary.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 1555[2mms[22m[39m
+     [33m[2m✓[22m[39m shows retry button [33m 843[2mms[22m[39m
+ [32m✓[39m __tests__/pages/customer-login.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 1021[2mms[22m[39m
+     [33m[2m✓[22m[39m allows entering OTP digits after requesting code [33m 1007[2mms[22m[39m
+ [32m✓[39m __tests__/components/admin/staff-table.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 1616[2mms[22m[39m
+     [33m[2m✓[22m[39m renders staff names [33m 377[2mms[22m[39m
+     [33m[2m✓[22m[39m renders dropdown menu trigger buttons [33m 543[2mms[22m[39m
+ [32m✓[39m __tests__/lib/auth/storage.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m __tests__/lib/api/client.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m      Tests [22m [1m[32m117 passed[39m[22m[90m (117)[39m
+[2m   Start at [22m 01:23:58
+[2m   Duration [22m 15.41s[2m (transform 9.07s, setup 29.59s, import 29.44s, tests 9.41s, environment 64.40s)[22m
+

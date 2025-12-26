@@ -72,14 +72,56 @@ apiClient.interceptors.response.use(
   }
 );
 
+// Normalize various error payload formats (string, array, object) into a readable message
+function normalizeApiError(value: unknown): string | undefined {
+  if (!value) return undefined;
+
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    const messages = value
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object' && 'msg' in item && typeof item.msg === 'string') {
+          return item.msg;
+        }
+        return undefined;
+      })
+      .filter(Boolean) as string[];
+
+    if (messages.length > 0) {
+      return messages.join(', ');
+    }
+
+    return JSON.stringify(value);
+  }
+
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    if (typeof record.msg === 'string') return record.msg;
+    if (typeof record.detail === 'string') return record.detail;
+    return JSON.stringify(value);
+  }
+
+  return String(value);
+}
+
 // Helper to extract error message from API response
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    const data = error.response?.data;
-    if (data?.error) return data.error;
-    if (data?.detail) return data.detail;
-    if (data?.message) return data.message;
+    const data = error.response?.data as Record<string, unknown> | undefined;
+    const normalized =
+      normalizeApiError(data?.error) ??
+      normalizeApiError(data?.detail) ??
+      normalizeApiError(data?.message);
+
+    if (normalized) {
+      return normalized;
+    }
   }
+
   if (error instanceof Error) return error.message;
   return 'Đã xảy ra lỗi không xác định';
 }

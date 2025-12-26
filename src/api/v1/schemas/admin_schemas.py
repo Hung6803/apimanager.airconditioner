@@ -198,6 +198,14 @@ class LeaveReviewSchema(Schema):
     review_notes: str = ""
 
 
+class LeaveCountsSchema(Schema):
+    """Schema for leave request counts by status."""
+    pending: int
+    approved: int
+    rejected: int
+    total: int
+
+
 class LeaveAdminSchema(Schema):
     """Schema for leave request in admin view."""
     id: str
@@ -242,26 +250,71 @@ class StaffListSchema(Schema):
 
 
 # === Financial ===
+class RevenueByServiceSchema(Schema):
+    """Schema for revenue by service."""
+    service_name: str
+    revenue: Decimal
+
+
+class DailyStatsSchema(Schema):
+    """Schema for daily statistics."""
+    date: str
+    revenue: Decimal
+    orders: int
+
+
 class FinancialSummarySchema(Schema):
     """Schema for monthly financial summary."""
-    period: str
     total_revenue: Decimal
-    total_staff_payments: Decimal
-    orders_completed: int
-    orders_pending: int
+    completed_orders: int
+    average_order_value: Decimal
+    revenue_change: Optional[Decimal] = None
+    orders_change: Optional[int] = None
+    top_service: Optional[str] = None
+    revenue_by_service: list[RevenueByServiceSchema]
+    daily_stats: list[DailyStatsSchema]
 
 
 class OrderFinanceSchema(Schema):
     """Schema for order in finance view."""
     id: str
     order_number: str
+    customer_name: str
+    service_name: str
     total: Decimal
-    payment_status: str
-    created_at: datetime
+    status: str
+    completed_at: Optional[datetime] = None
 
     @staticmethod
     def resolve_id(obj):
         return str(obj.id)
+
+    @staticmethod
+    def resolve_order_number(obj):
+        return obj.order_number
+
+    @staticmethod
+    def resolve_customer_name(obj):
+        customer = obj.customer
+        full_name = customer.get_full_name()
+        return full_name if full_name else customer.username
+
+    @staticmethod
+    def resolve_service_name(obj):
+        # Get first service from order items
+        for item in obj.items.all():
+            if item.service:
+                return item.service.name
+        for item in obj.items.all():
+            if item.product:
+                return item.product.name
+        return "Dịch vụ"
+
+    @staticmethod
+    def resolve_completed_at(obj):
+        # Get from job if exists
+        job = obj.jobs.filter(status="completed").first()
+        return job.completed_at if job else None
 
 
 # === Services ===

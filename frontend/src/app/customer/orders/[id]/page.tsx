@@ -70,7 +70,7 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
       <div className="text-center py-12">
         <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
         <p className="text-muted-foreground">Không tìm thấy đơn hàng</p>
-        <Button variant="outline" className="mt-4" onClick={() => router.back()}>
+        <Button variant="outline" className="mt-4" onClick={() => router.push('/customer')}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Quay lại
         </Button>
@@ -89,11 +89,11 @@ export default function OrderDetailPage({ params }: OrderDetailPageProps) {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router.push('/customer')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1">
-          <h1 className="text-xl font-bold">Đơn hàng #{order.id}</h1>
+          <h1 className="text-xl font-bold">Đơn hàng #{order.order_number || order.id}</h1>
           <p className="text-sm text-muted-foreground">
             {formatDateTime(order.created_at)}
           </p>

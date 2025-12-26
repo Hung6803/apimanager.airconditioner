@@ -17,7 +17,7 @@ from apps.scheduling.models import (
     JobSwapRequest,
     SwapRequestStatus,
 )
-from apps.users.models import StaffProfile
+from apps.users.models import StaffProfile, User, UserRole
 from apps.orders.models import OrderStatus
 from ..schemas.staff_schemas import (
     JobListSchema,
@@ -30,6 +30,7 @@ from ..schemas.staff_schemas import (
     StaffProfileSchema,
     SalaryReportSchema,
     StaffStatsSchema,
+    OtherStaffSchema,
 )
 from ..schemas.auth_schemas import MessageSchema, ErrorSchema
 from ..permissions import StaffAuth
@@ -50,6 +51,80 @@ def get_profile(request):
         "is_available": profile.is_available,
         "max_daily_jobs": profile.max_daily_jobs,
     }
+
+
+@router.get("/other-staff", response=list[OtherStaffSchema])
+def list_other_staff(request, job_id: str = None):
+    """List other staff members eligible for job transfer.
+
+    If job_id is provided, filters staff by:
+    1. Has required skills for the job's service
+    2. Is available on the scheduled date (not at max_daily_jobs)
+    3. Has no leave request approved for that date
+    """
+    qs = User.objects.filter(
+        role=UserRole.STAFF,
+        is_active=True,
+        staff_profile__is_available=True,
+    ).exclude(
+        id=request.auth.id
+    ).select_related("staff_profile")
+
+    if not job_id:
+        return qs
+
+    # Get job and its required skills
+    job = get_object_or_404(
+        Job.objects.select_related("order").prefetch_related(
+            "order__items", "order__items__service", "order__items__service__skills"
+        ),
+        id=job_id
+    )
+
+    # Collect required skill names from job's services
+    required_skills = set()
+    for item in job.order.items.all():
+        if item.service:
+            for skill in item.service.skills.all():
+                required_skills.add(skill.name.lower())
+
+    # Filter staff with matching skills and availability
+    eligible_staff = []
+    for staff in qs:
+        profile = staff.staff_profile
+
+        # Check skills - staff must have ALL required skills
+        if required_skills:
+            staff_skills = {s.lower() for s in (profile.skills or [])}
+            if not required_skills.issubset(staff_skills):
+                continue
+
+        # Check availability - not exceeding max daily jobs on that date
+        jobs_on_date = Job.objects.filter(
+            assigned_staff=staff,
+            scheduled_date=job.scheduled_date,
+            is_active=True,
+        ).exclude(
+            status__in=[JobStatus.CANCELLED, JobStatus.COMPLETED]
+        ).count()
+
+        if jobs_on_date >= profile.max_daily_jobs:
+            continue
+
+        # Check no approved leave on that date
+        has_leave = LeaveRequest.objects.filter(
+            staff=staff,
+            status=LeaveRequestStatus.APPROVED,
+            start_date__lte=job.scheduled_date,
+            end_date__gte=job.scheduled_date,
+        ).exists()
+
+        if has_leave:
+            continue
+
+        eligible_staff.append(staff)
+
+    return eligible_staff
 
 
 @router.get("/stats", response=StaffStatsSchema)
@@ -119,26 +194,40 @@ def get_staff_stats(request):
 def list_jobs(
     request,
     status: str = None,
-    date_from: date = None,
-    date_to: date = None,
+    date: date = None,  # Single date filter
+    date_from: date = None,  # Range start
+    date_to: date = None,  # Range end
 ):
-    """List assigned jobs with optional filters."""
+    """List assigned jobs with optional filters.
+
+    Filters:
+    - date: Filter for exact date
+    - date_from/date_to: Filter by date range
+    - status: Filter by job status
+    """
     qs = Job.objects.filter(assigned_staff=request.auth, is_active=True)
     if status:
         qs = qs.filter(status=status)
-    if date_from:
-        qs = qs.filter(scheduled_date__gte=date_from)
-    if date_to:
-        qs = qs.filter(scheduled_date__lte=date_to)
-    return qs.select_related("order")
+    # Single date takes precedence over range
+    if date:
+        qs = qs.filter(scheduled_date=date)
+    else:
+        if date_from:
+            qs = qs.filter(scheduled_date__gte=date_from)
+        if date_to:
+            qs = qs.filter(scheduled_date__lte=date_to)
+    return qs.select_related("order", "order__customer").prefetch_related(
+        "order__items", "order__items__service", "order__items__product"
+    )
 
 
 @router.get("/jobs/{job_id}", response={200: JobDetailSchema, 404: ErrorSchema})
 def get_job(request, job_id: str):
     """Get job details."""
     job = get_object_or_404(
-        Job.objects.select_related("order").prefetch_related(
-            "order__items", "equipment_list__equipment"
+        Job.objects.select_related("order", "order__customer").prefetch_related(
+            "order__items", "order__items__service", "order__items__product",
+            "equipment_list__equipment"
         ),
         id=job_id,
         assigned_staff=request.auth,
@@ -177,8 +266,8 @@ def complete_job(request, job_id: str, payload: JobCompleteSchema):
         return 400, {"error": "Job must be in progress to complete"}
     job.status = JobStatus.COMPLETED
     job.completed_at = timezone.now()
-    job.completion_notes = payload.completion_notes
-    job.customer_signature = payload.customer_signature or ""
+    job.completion_notes = payload.notes or ""
+    job.customer_signature = payload.signature
     job.save()
     # Update order status
     job.order.status = OrderStatus.COMPLETED
@@ -242,7 +331,11 @@ def list_received_swaps(request):
     return JobSwapRequest.objects.filter(
         target_staff=request.auth,
         status=SwapRequestStatus.PENDING,
-    ).select_related("requesting_staff", "target_staff", "job")
+    ).select_related(
+        "requesting_staff", "target_staff", "job", "job__order"
+    ).prefetch_related(
+        "job__order__items", "job__order__items__service", "job__order__items__product"
+    )
 
 
 @router.get("/swap-requests/sent", response=list[SwapRequestSchema])
@@ -250,7 +343,11 @@ def list_sent_swaps(request):
     """List swap requests sent by this staff."""
     return JobSwapRequest.objects.filter(
         requesting_staff=request.auth,
-    ).select_related("requesting_staff", "target_staff", "job")
+    ).select_related(
+        "requesting_staff", "target_staff", "job", "job__order"
+    ).prefetch_related(
+        "job__order__items", "job__order__items__service", "job__order__items__product"
+    )
 
 
 @router.post(
@@ -296,16 +393,23 @@ def get_salary_report(request, year: int, month: int):
         status=JobStatus.COMPLETED,
         completed_at__year=year,
         completed_at__month=month,
+    ).select_related("order").prefetch_related(
+        "order__items", "order__items__service", "order__items__product"
     )
     agg = jobs.aggregate(
         total_base=Coalesce(Sum("base_payment"), Value(Decimal('0'))),
         total_bonus=Coalesce(Sum("bonus_payment"), Value(Decimal('0'))),
     )
+    total_commission = agg["total_base"] + agg["total_bonus"]
     return {
-        "month": month,
         "year": year,
-        "completed_jobs": jobs.count(),
-        "total_base_payment": agg["total_base"],
-        "total_bonus_payment": agg["total_bonus"],
-        "total_earnings": agg["total_base"] + agg["total_bonus"],
+        "month": month,
+        # Frontend-compatible fields
+        "base": Decimal('0'),  # Base salary not tracked per job
+        "commission": total_commission,  # Total from completed jobs
+        "bonus": Decimal('0'),  # Additional bonus not tracked
+        "deductions": Decimal('0'),  # Deductions not tracked
+        "total": total_commission,
+        "jobs_completed": jobs.count(),
+        "jobs": list(jobs),  # SalaryJobSchema will resolve fields
     }

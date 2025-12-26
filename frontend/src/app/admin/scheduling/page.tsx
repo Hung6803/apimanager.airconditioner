@@ -167,7 +167,7 @@ export default function SchedulingPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <p className="font-medium">
-                            #{job.id} - {job.service_name}
+                            #{job.order_number} - {job.service_name}
                           </p>
                           <Badge
                             variant="secondary"

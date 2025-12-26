@@ -26,7 +26,8 @@ export default function SwapsPage() {
     onSuccess: (_, { action }) => {
       queryClient.invalidateQueries({ queryKey: staffQueryKeys.swapsReceived() });
       queryClient.invalidateQueries({ queryKey: staffQueryKeys.swapsSent() });
-      queryClient.invalidateQueries({ queryKey: staffQueryKeys.jobs() });
+      // Use partial key to match all jobs queries regardless of date params
+      queryClient.invalidateQueries({ queryKey: ['staff', 'jobs'] });
       toast.success(
         action === 'accept' ? 'Đã chấp nhận đổi ca' : 'Đã từ chối đổi ca'
       );

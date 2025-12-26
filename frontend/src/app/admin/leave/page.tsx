@@ -20,6 +20,12 @@ export default function LeaveReviewPage() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<string>('pending');
 
+  // Fetch counts separately for accurate tab numbers
+  const { data: counts } = useQuery({
+    queryKey: adminQueryKeys.leaveCounts(),
+    queryFn: () => adminApi.getLeaveCounts(),
+  });
+
   const { data, isLoading } = useQuery({
     queryKey: adminQueryKeys.leaveRequests({ status: statusFilter !== 'all' ? statusFilter : undefined }),
     queryFn: () =>
@@ -39,7 +45,8 @@ export default function LeaveReviewPage() {
       note?: string;
     }) => adminApi.reviewLeave(id, action, note),
     onSuccess: (_, { action }) => {
-      queryClient.invalidateQueries({ queryKey: adminQueryKeys.leaveRequests() });
+      // Invalidate all leave queries regardless of filter params
+      queryClient.invalidateQueries({ queryKey: ['admin', 'leave'] });
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.stats() });
       toast.success(
         action === 'approve' ? 'Đã duyệt đơn nghỉ phép' : 'Đã từ chối đơn nghỉ phép'
@@ -54,9 +61,9 @@ export default function LeaveReviewPage() {
     reviewMutation.mutate({ id, action, note });
   };
 
-  const pendingCount = data?.items.filter((l) => l.status === 'pending').length || 0;
-  const approvedCount = data?.items.filter((l) => l.status === 'approved').length || 0;
-  const rejectedCount = data?.items.filter((l) => l.status === 'rejected').length || 0;
+  const pendingCount = counts?.pending ?? 0;
+  const approvedCount = counts?.approved ?? 0;
+  const rejectedCount = counts?.rejected ?? 0;
 
   return (
     <div className="space-y-6">

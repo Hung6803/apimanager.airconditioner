@@ -128,7 +128,7 @@ export default function JobsManagementPage() {
               <TableBody>
                 {data?.items.map((job) => (
                   <TableRow key={job.id}>
-                    <TableCell className="font-medium">#{job.id}</TableCell>
+                    <TableCell className="font-medium">#{job.order_number}</TableCell>
                     <TableCell>{job.service_name}</TableCell>
                     <TableCell>
                       <div>

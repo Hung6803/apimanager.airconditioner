@@ -52,14 +52,15 @@ class TestJobManagement:
         data = response.json()
         assert "items" in data
 
-    def test_create_job(self, api_client, auth_headers_admin, sample_order):
-        """Admin can create job from order."""
+    def test_create_job(self, api_client, auth_headers_admin, sample_order, staff_user):
+        """Admin can create job from order with mandatory staff assignment."""
         response = api_client.post(
             "/api/v1/admin/jobs",
             data=json.dumps({
                 "order_id": str(sample_order.id),
                 "scheduled_date": str(date.today()),
                 "scheduled_time": "10:00:00",
+                "assigned_staff_id": str(staff_user.id),
                 "estimated_duration_mins": 60,
                 "base_payment": "200000",
             }),
@@ -67,7 +68,12 @@ class TestJobManagement:
             **auth_headers_admin,
         )
         assert response.status_code == 201
-        assert "id" in response.json()
+        data = response.json()
+        assert "id" in data
+        # Verify job was created with assignment
+        job = Job.objects.get(id=data["id"])
+        assert job.assigned_staff_id == staff_user.id
+        assert job.status == "assigned"
 
     def test_assign_job(self, api_client, auth_headers_admin, sample_order, staff_user):
         """Admin can assign staff to job."""

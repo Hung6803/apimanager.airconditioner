@@ -38,7 +38,7 @@ export function RecentJobs({ jobs }: RecentJobsProps) {
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium">#{job.id}</span>
+                    <span className="font-medium">#{job.order_number}</span>
                     <Badge
                       variant="secondary"
                       className={cn(ADMIN_JOB_STATUS_COLORS[job.status as AdminJobStatus])}
@@ -52,10 +52,8 @@ export function RecentJobs({ jobs }: RecentJobsProps) {
                 </div>
                 <div className="text-right text-sm text-muted-foreground">
                   <p>{job.scheduled_time_slot}</p>
-                  {job.assigned_staff ? (
+                  {job.assigned_staff && (
                     <p className="text-primary">{job.assigned_staff}</p>
-                  ) : (
-                    <p className="text-orange-500">Chưa phân công</p>
                   )}
                 </div>
               </Link>

@@ -4,6 +4,7 @@ import { apiClient } from './client';
 import type {
   AdminDashboardStats,
   AdminStaff,
+  AdminStaffDetail,
   AdminJob,
   AdminOrder,
   AdminLeaveRequest,
@@ -66,6 +67,8 @@ export const adminQueryKeys = {
   stats: () => [...adminQueryKeys.all, 'stats'] as const,
   staff: (params?: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'staff', params] as const,
+  staffDetail: (id: string) =>
+    [...adminQueryKeys.all, 'staff', 'detail', id] as const,
   jobs: (params?: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'jobs', params] as const,
   orders: (params?: Record<string, unknown>) =>
@@ -74,6 +77,7 @@ export const adminQueryKeys = {
     [...adminQueryKeys.all, 'suggestions', jobId] as const,
   leaveRequests: (params?: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'leave', params] as const,
+  leaveCounts: () => [...adminQueryKeys.all, 'leave', 'counts'] as const,
   transfers: (params?: Record<string, unknown>) =>
     [...adminQueryKeys.all, 'transfers', params] as const,
   financeSummary: (params?: Record<string, unknown>) =>
@@ -111,6 +115,11 @@ export const adminApi = {
     payload: UpdateStaffInput
   ): Promise<AdminStaff> => {
     const { data } = await apiClient.put(`/admin/staff/${id}`, payload);
+    return data;
+  },
+
+  getStaffDetail: async (id: string): Promise<AdminStaffDetail> => {
+    const { data } = await apiClient.get(`/admin/staff/${id}`);
     return data;
   },
 
@@ -201,6 +210,16 @@ export const adminApi = {
   },
 
   // Leave requests
+  getLeaveCounts: async (): Promise<{
+    pending: number;
+    approved: number;
+    rejected: number;
+    total: number;
+  }> => {
+    const { data } = await apiClient.get('/admin/leave-requests/counts');
+    return data;
+  },
+
   getLeaveRequests: async (params?: {
     status?: string;
   }): Promise<PaginatedResponse<AdminLeaveRequest>> => {

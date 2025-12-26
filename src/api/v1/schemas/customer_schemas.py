@@ -65,6 +65,7 @@ class OrderResponseSchema(Schema):
     city: str
     contact_phone: str
     preferred_date: Optional[date] = None
+    preferred_time_slot: Optional[str] = None
     scheduled_date: Optional[date] = None
     subtotal: Decimal
     total: Decimal

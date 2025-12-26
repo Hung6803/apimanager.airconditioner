@@ -27,7 +27,7 @@ export function JobCard({ job, variant = 'default' }: JobCardProps) {
           <div className="flex items-start justify-between">
             <div className="flex-1 space-y-2">
               <div className="flex items-center gap-2">
-                <span className="font-semibold">#{job.id}</span>
+                <span className="font-semibold">#{job.order_number}</span>
                 <JobStatusBadge status={job.status} />
               </div>
 

@@ -30,6 +30,7 @@ export interface JobItem {
 export interface StaffJob {
   id: number;
   order_id: number;
+  order_number: string;  // Order number for display (e.g., ORD-679B53D3)
   status: JobStatus;
   service_name: string;
   customer_name: string;
@@ -53,7 +54,15 @@ export interface CompleteJobInput {
 
 // Transfer job input
 export interface TransferJobInput {
+  target_staff_id: string;
   reason: string;
+}
+
+// Other staff member (for transfer requests)
+export interface OtherStaff {
+  id: string;
+  name: string;
+  employee_code: string;
 }
 
 // Staff stats - matches backend StaffStatsSchema
@@ -127,14 +136,14 @@ export const SWAP_STATUS_COLORS: Record<SwapStatus, string> = {
 
 export interface SwapRequest {
   id: number;
-  job_id: number;
+  job_id: string;
+  order_number: string;
   job_date: string;
   job_service: string;
   from_staff_name: string;
   to_staff_name: string;
   reason: string;
   status: SwapStatus;
-  created_at: string;
 }
 
 // Salary types

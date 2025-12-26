@@ -141,7 +141,7 @@ class SchedulingService:
         daily_jobs = Job.objects.filter(
             assigned_staff=staff,
             scheduled_date=target_date,
-            status__in=[JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
+            status__in=[JobStatus.PENDING, JobStatus.ASSIGNED, JobStatus.ACCEPTED, JobStatus.IN_PROGRESS],
         ).count()
         remaining_capacity = profile.max_daily_jobs - daily_jobs
 

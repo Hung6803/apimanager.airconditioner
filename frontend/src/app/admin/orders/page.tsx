@@ -322,8 +322,10 @@ function CreateJobDialog({
     },
     onSuccess: (result) => {
       toast.success(result.message || 'Đã tạo công việc và phân công nhân viên');
-      queryClient.invalidateQueries({ queryKey: adminQueryKeys.orders() });
-      queryClient.invalidateQueries({ queryKey: adminQueryKeys.jobs() });
+      // Use partial keys to match all queries regardless of filter params
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'jobs'] });
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.stats() });
       onOpenChange(false);
     },
     onError: (error: Error) => {

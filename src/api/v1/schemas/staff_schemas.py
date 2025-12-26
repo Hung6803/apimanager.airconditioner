@@ -14,8 +14,12 @@ class JobListSchema(Schema):
     status: str
     scheduled_date: date
     scheduled_time: time
-    customer_address: str
+    scheduled_time_slot: str
+    customer_name: str
     customer_phone: str
+    customer_address: str
+    address: str  # Alias for customer_address
+    service_name: str
     estimated_duration_mins: int
 
     @staticmethod
@@ -27,23 +31,67 @@ class JobListSchema(Schema):
         return obj.order.order_number
 
     @staticmethod
+    def resolve_scheduled_time_slot(obj):
+        # Convert time to slot string (e.g., "08:00 - 10:00")
+        if obj.scheduled_time:
+            hour = obj.scheduled_time.hour
+            if hour < 12:
+                return "morning"
+            elif hour < 17:
+                return "afternoon"
+            else:
+                return "evening"
+        return "morning"
+
+    @staticmethod
+    def resolve_customer_name(obj):
+        customer = obj.order.customer
+        full_name = customer.get_full_name()
+        return full_name if full_name else customer.username
+
+    @staticmethod
     def resolve_customer_address(obj):
+        return obj.order.address
+
+    @staticmethod
+    def resolve_address(obj):
         return obj.order.address
 
     @staticmethod
     def resolve_customer_phone(obj):
         return obj.order.contact_phone
 
+    @staticmethod
+    def resolve_service_name(obj):
+        # Get service name from order items
+        for item in obj.order.items.all():
+            if item.service:
+                return item.service.name
+        for item in obj.order.items.all():
+            if item.product:
+                return item.product.name
+        return "Dịch vụ"
+
 
 class JobDetailSchema(Schema):
     """Schema for job detail."""
     id: str
+    order_id: str
     order_number: str
     status: str
     scheduled_date: date
     scheduled_time: time
-    customer_address: str
+    # Frontend-compatible fields
+    customer_name: str
     customer_phone: str
+    address: str
+    scheduled_time_slot: str
+    service_name: str
+    items: list[dict]
+    notes: Optional[str] = None
+    created_at: datetime
+    # Additional fields
+    customer_address: str
     estimated_duration_mins: int
     order_items: list[dict]
     equipment: list[dict]
@@ -58,16 +106,71 @@ class JobDetailSchema(Schema):
         return str(obj.id)
 
     @staticmethod
+    def resolve_order_id(obj):
+        return str(obj.order.id)
+
+    @staticmethod
     def resolve_order_number(obj):
         return obj.order.order_number
+
+    @staticmethod
+    def resolve_created_at(obj):
+        return obj.created_at
+
+    @staticmethod
+    def resolve_customer_name(obj):
+        """Get customer full name from order."""
+        customer = obj.order.customer
+        full_name = customer.get_full_name()
+        return full_name if full_name else customer.username
 
     @staticmethod
     def resolve_customer_address(obj):
         return obj.order.address
 
     @staticmethod
+    def resolve_address(obj):
+        """Alias for customer_address for frontend compatibility."""
+        return obj.order.address
+
+    @staticmethod
     def resolve_customer_phone(obj):
         return obj.order.contact_phone
+
+    @staticmethod
+    def resolve_scheduled_time_slot(obj):
+        """Format scheduled time as time slot string."""
+        if obj.scheduled_time:
+            return obj.scheduled_time.strftime("%H:%M")
+        return ""
+
+    @staticmethod
+    def resolve_service_name(obj):
+        """Get primary service name from order items."""
+        for item in obj.order.items.all():
+            if item.service:
+                return item.service.name
+        for item in obj.order.items.all():
+            if item.product:
+                return item.product.name
+        return "Dịch vụ"
+
+    @staticmethod
+    def resolve_items(obj):
+        """Return items formatted for frontend."""
+        return [
+            {
+                "name": item.service.name if item.service else (item.product.name if item.product else "Unknown"),
+                "quantity": item.quantity,
+                "unit_price": float(item.unit_price),
+            }
+            for item in obj.order.items.all()
+        ]
+
+    @staticmethod
+    def resolve_notes(obj):
+        """Get notes from order."""
+        return obj.order.notes or obj.completion_notes or None
 
     @staticmethod
     def resolve_order_items(obj):
@@ -102,8 +205,9 @@ class JobTransferSchema(Schema):
 
 class JobCompleteSchema(Schema):
     """Schema for completing a job."""
-    completion_notes: str
-    customer_signature: Optional[str] = None
+    # Frontend sends 'notes' and 'signature'
+    notes: Optional[str] = None
+    signature: str
 
 
 class LeaveRequestCreateSchema(Schema):
@@ -138,10 +242,15 @@ class SwapRequestCreateSchema(Schema):
 class SwapRequestSchema(Schema):
     """Schema for swap request response."""
     id: str
-    requesting_staff_name: str
-    target_staff_name: str
+    # Staff names (frontend expects from_staff_name, to_staff_name)
+    from_staff_name: str
+    to_staff_name: str
+    # Job info
     job_id: str
+    order_number: str
     job_date: date
+    job_service: str
+    # Request details
     reason: str
     status: str
 
@@ -150,11 +259,11 @@ class SwapRequestSchema(Schema):
         return str(obj.id)
 
     @staticmethod
-    def resolve_requesting_staff_name(obj):
+    def resolve_from_staff_name(obj):
         return obj.requesting_staff.get_full_name() or obj.requesting_staff.username
 
     @staticmethod
-    def resolve_target_staff_name(obj):
+    def resolve_to_staff_name(obj):
         return obj.target_staff.get_full_name() or obj.target_staff.username
 
     @staticmethod
@@ -162,8 +271,23 @@ class SwapRequestSchema(Schema):
         return str(obj.job.id)
 
     @staticmethod
+    def resolve_order_number(obj):
+        return obj.job.order.order_number
+
+    @staticmethod
     def resolve_job_date(obj):
         return obj.job.scheduled_date
+
+    @staticmethod
+    def resolve_job_service(obj):
+        """Get service name from job's order items."""
+        for item in obj.job.order.items.all():
+            if item.service:
+                return item.service.name
+        for item in obj.job.order.items.all():
+            if item.product:
+                return item.product.name
+        return "Dịch vụ"
 
 
 class StaffProfileSchema(Schema):
@@ -176,14 +300,68 @@ class StaffProfileSchema(Schema):
     max_daily_jobs: int
 
 
+class SalaryJobSchema(Schema):
+    """Schema for individual job in salary report."""
+    id: str
+    service_name: str
+    completed_date: date
+    commission: Decimal
+
+    @staticmethod
+    def resolve_id(obj):
+        return str(obj.id)
+
+    @staticmethod
+    def resolve_service_name(obj):
+        # Get service name from order items
+        for item in obj.order.items.all():
+            if item.service:
+                return item.service.name
+        for item in obj.order.items.all():
+            if item.product:
+                return item.product.name
+        return "Dịch vụ"
+
+    @staticmethod
+    def resolve_completed_date(obj):
+        return obj.completed_at.date() if obj.completed_at else obj.scheduled_date
+
+    @staticmethod
+    def resolve_commission(obj):
+        return obj.base_payment + obj.bonus_payment
+
+
 class SalaryReportSchema(Schema):
     """Schema for monthly salary report."""
-    month: int
     year: int
-    completed_jobs: int
-    total_base_payment: Decimal
-    total_bonus_payment: Decimal
-    total_earnings: Decimal
+    month: int
+    # Frontend-compatible fields
+    base: Decimal
+    commission: Decimal
+    bonus: Decimal
+    deductions: Decimal
+    total: Decimal
+    jobs_completed: int
+    jobs: list[SalaryJobSchema]
+
+
+class OtherStaffSchema(Schema):
+    """Schema for listing other staff members (for transfer requests)."""
+    id: str
+    name: str
+    employee_code: str
+
+    @staticmethod
+    def resolve_id(obj):
+        return str(obj.id)
+
+    @staticmethod
+    def resolve_name(obj):
+        return obj.get_full_name() or obj.username
+
+    @staticmethod
+    def resolve_employee_code(obj):
+        return getattr(obj, 'staff_profile', None) and obj.staff_profile.employee_code or ""
 
 
 class StaffStatsSchema(Schema):

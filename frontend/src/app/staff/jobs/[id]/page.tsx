@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { JobStatusBadge } from '@/components/staff/job-status-badge';
 import { CompleteJobForm } from '@/components/staff/complete-job-form';
 import { TransferJobForm } from '@/components/staff/transfer-job-form';
-import { formatDate, formatCurrency } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
   ArrowLeft,
@@ -95,7 +95,7 @@ export default function JobDetailPage({ params }: JobDetailPageProps) {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-xl font-bold">Công việc #{job.id}</h1>
+            <h1 className="text-xl font-bold">Công việc #{job.order_number}</h1>
             <p className="text-muted-foreground">{job.service_name}</p>
           </div>
         </div>

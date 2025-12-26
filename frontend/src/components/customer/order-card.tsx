@@ -21,7 +21,7 @@ export function OrderCard({ order }: OrderCardProps) {
           <div className="flex items-start justify-between">
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-2">
-                <span className="font-semibold">#{order.id}</span>
+                <span className="font-semibold">#{order.order_number || order.id}</span>
                 <OrderStatusBadge status={order.status} />
               </div>
               <p className="text-sm text-muted-foreground">

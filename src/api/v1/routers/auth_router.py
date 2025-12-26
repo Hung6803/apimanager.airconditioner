@@ -60,7 +60,13 @@ def send_otp(request, payload: PhoneSchema):
 
     # Generate and send OTP
     service = get_otp_service()
-    code = service.generate_code()
+
+    # Use mock code in dev mode for easier testing
+    from services.otp_service import MockOTPService
+    if isinstance(service, MockOTPService):
+        code = MockOTPService.MOCK_CODE  # "123456"
+    else:
+        code = service.generate_code()
 
     # Run async send_otp in sync context
     result = run_async(service.send_otp(phone))

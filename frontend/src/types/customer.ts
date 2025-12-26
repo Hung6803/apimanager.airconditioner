@@ -43,9 +43,8 @@ export const SERVICE_CATEGORIES: Record<ServiceCategory, string> = {
 
 // Order types
 export interface OrderItem {
-  id: number;
+  id: string;
   type: 'product' | 'service';
-  item_id: number;
   item_name: string;
   quantity: number;
   unit_price: number;
@@ -82,20 +81,26 @@ export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
 };
 
 export interface Order {
-  id: number;
+  id: string;
+  order_number?: string;
   status: OrderStatus;
+  payment_status?: string;
   items: OrderItem[];
   subtotal: number;
   discount: number;
   total: number;
   address: string;
-  preferred_date: string;
-  preferred_time: PreferredTime;
+  district?: string;
+  city?: string;
+  contact_phone?: string;
+  preferred_date?: string;
+  preferred_time?: PreferredTime | null;
+  preferred_time_slot?: PreferredTime | null;
   notes?: string;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
   assigned_staff?: {
-    id: number;
+    id: string | number;
     name: string;
     phone: string;
   };
@@ -114,13 +119,19 @@ export const PREFERRED_TIME_LABELS: Record<PreferredTime, string> = {
 // Create order input
 export interface CreateOrderInput {
   items: {
-    type: 'product' | 'service';
-    id: number;
+    product_id?: string;
+    service_id?: string;
     quantity: number;
+    notes?: string;
   }[];
-  address: string;
-  preferred_date: string;
-  preferred_time: PreferredTime;
+  address: {
+    address: string;
+    district: string;
+    city: string;
+    contact_phone: string;
+  };
+  preferred_date?: string;
+  preferred_time_slot?: PreferredTime;
   notes?: string;
 }
 
